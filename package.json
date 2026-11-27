@@ -1,0 +1,35 @@
+{
+  "name": "wfx",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Fast, lightweight Windows file browser and folder picker",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "icon": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-icon.ps1 && tauri icon assets/app-icon.png",
+    "native:dev": "node scripts/native.mjs dev",
+    "native:check": "node scripts/native.mjs check",
+    "native:build": "node scripts/native.mjs build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.11.0",
+    "vue": "^3.5.22"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.14",
+    "@tauri-apps/cli": "^2.9.0",
+    "@types/node": "^24.7.0",
+    "@vitejs/plugin-vue": "^6.0.1",
+    "tailwindcss": "^4.1.14",
+    "typescript": "~5.9.3",
+    "vite": "^7.1.7",
+    "vue-tsc": "^3.1.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "packageManager": "pnpm@10.34.7"
+}

@@ -1,0 +1,373 @@
+import { reactive } from "vue";
+import type { ColumnState, DriveInfo, Entry, Settings } from "@/types";
+import * as ipc from "@/lib/ipc";
+
+export const store = reactive({
+  ready: false,
+  columns: [] as ColumnState[],
+  active: 0,
+  settings: null as Settings | null,
+  drives: [] as DriveInfo[],
+  status: "",
+  pathEditRequest: 0,
+  hotkeyError: "",
+});
+
+let requestSequence = 0;
+let statusTimer: number | undefined;
+let saveTimer: number | undefined;
+
+export function flash(message: string) {
+  store.status = message;
+  window.clearTimeout(statusTimer);
+  statusTimer = window.setTimeout(() => {
+    store.status = "";
+  }, 2600);
+}
+
+export function activeColumn(): ColumnState | undefined {
+  return store.columns[store.active];
+}
+
+export function filteredEntries(column: ColumnState): Entry[] {
+  const needle = column.filter.trim().toLowerCase();
+  if (!needle) return column.entries;
+  return column.entries.filter((entry) => entry.name.toLowerCase().startsWith(needle));
+}
+
+export function currentEntry(): Entry | null {
+  const column = activeColumn();
+  if (!column) return null;
+  return filteredEntries(column)[column.selected] ?? null;
+}
+
+function makeColumn(path: string): ColumnState {
+  return {
+    path,
+    entries: [],
+    selected: -1,
+    filter: "",
+    loading: true,
+    error: null,
+    truncated: false,
+    loadId: 0,
+  };
+}
+
+function currentSettings(): Settings {
+  return (
+    store.settings ?? {
+      hotkey: "Ctrl+Alt+Space",
+      showHidden: false,
+      includeFiles: true,
+      hideOnBlur: false,
+      lastDir: null,
+      workspaceCommand: "",
+    }
+  );
+}
+
+function parentOf(path: string): string | null {
+  const normalized = path.replace(/[\\/]+$/, "");
+  if (/^[A-Za-z]:$/.test(normalized)) return null;
+  const index = Math.max(normalized.lastIndexOf("\\"), normalized.lastIndexOf("/"));
+  if (index < 0) return null;
+  const parent = normalized.slice(0, index);
+  if (!parent) return null;
+  return /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
+}
+
+async function load(column: ColumnState) {
+  const id = ++requestSequence;
+  column.loadId = id;
+  column.loading = true;
+  column.error = null;
+
+  const settings = currentSettings();
+  const previousName = filteredEntries(column)[column.selected]?.name ?? null;
+
+  try {
+    const listing = await ipc.listDir(column.path, settings.showHidden, settings.includeFiles);
+    if (column.loadId !== id) return;
+    column.entries = listing.entries;
+    column.truncated = listing.truncated;
+    column.loading = false;
+
+    const rows = filteredEntries(column);
+    if (!rows.length) {
+      column.selected = -1;
+      return;
+    }
+    const previousIndex = previousName
+      ? rows.findIndex((entry) => entry.name === previousName)
+      : -1;
+    column.selected = previousIndex >= 0 ? previousIndex : 0;
+  } catch (error) {
+    if (column.loadId !== id) return;
+    column.entries = [];
+    column.truncated = false;
+    column.loading = false;
+    column.error = String(error);
+  }
+}
+
+async function pushColumn(index: number, path: string): Promise<ColumnState> {
+  store.columns.splice(index, store.columns.length - index, makeColumn(path));
+  const column = store.columns[index];
+  await load(column);
+  return column;
+}
+
+async function syncPreview(index: number) {
+  const column = store.columns[index];
+  if (!column) return;
+
+  const entry = filteredEntries(column)[column.selected];
+  const desired = entry?.isDir ? entry.path : null;
+  const existing = store.columns[index + 1];
+
+  if (!desired) {
+    if (store.columns.length > index + 1) {
+      store.columns.splice(index + 1);
+    }
+    return;
+  }
+  if (existing && existing.path === desired) return;
+
+  await pushColumn(index + 1, desired);
+}
+
+export async function openPath(path: string) {
+  store.active = 0;
+  const column = await pushColumn(0, path);
+  await syncPreview(0);
+  remember(column.path);
+}
+
+export async function select(index: number) {
+  const column = activeColumn();
+  if (!column) return;
+  const rows = filteredEntries(column);
+  if (!rows.length) return;
+  column.selected = Math.max(0, Math.min(index, rows.length - 1));
+  await syncPreview(store.active);
+}
+
+export function move(delta: number) {
+  const column = activeColumn();
+  if (!column) return;
+  const rows = filteredEntries(column);
+  if (!rows.length) return;
+  const next = column.selected < 0 ? 0 : column.selected + delta;
+  void select(Math.max(0, Math.min(next, rows.length - 1)));
+}
+
+export function moveToEdge(edge: "start" | "end") {
+  const column = activeColumn();
+  if (!column) return;
+  const rows = filteredEntries(column);
+  if (!rows.length) return;
+  void select(edge === "start" ? 0 : rows.length - 1);
+}
+
+export async function focusColumn(index: number, entryIndex?: number) {
+  const column = store.columns[index];
+  if (!column) return;
+  store.active = index;
+  if (typeof entryIndex === "number") {
+    const rows = filteredEntries(column);
+    if (rows.length) {
+      column.selected = Math.max(0, Math.min(entryIndex, rows.length - 1));
+    }
+  }
+  store.columns.splice(index + 1);
+  await syncPreview(index);
+}
+
+export async function activateEntry(columnIndex: number, entryIndex: number) {
+  await focusColumn(columnIndex, entryIndex);
+  await descend();
+}
+
+export async function descend() {
+  const column = activeColumn();
+  if (!column) return;
+  const entry = filteredEntries(column)[column.selected];
+  if (!entry) return;
+
+  if (!entry.isDir) {
+    await openSelected(entry);
+    return;
+  }
+
+  await syncPreview(store.active);
+  const child = store.columns[store.active + 1];
+  if (!child) return;
+
+  store.active += 1;
+  const rows = filteredEntries(child);
+  child.selected = rows.length ? 0 : -1;
+  await syncPreview(store.active);
+}
+
+export async function ascend() {
+  if (store.active > 0) {
+    store.active -= 1;
+    store.columns.splice(store.active + 1);
+    return;
+  }
+  const root = store.columns[0];
+  if (!root) return;
+  const parent = parentOf(root.path);
+  if (!parent) return;
+  await openPath(parent);
+}
+
+export async function refresh() {
+  const column = activeColumn();
+  if (!column) return;
+  await load(column);
+  await syncPreview(store.active);
+  flash("已刷新");
+}
+
+export async function setFilter(text: string) {
+  const column = activeColumn();
+  if (!column) return;
+  column.filter = text;
+  const rows = filteredEntries(column);
+  column.selected = rows.length ? 0 : -1;
+  await syncPreview(store.active);
+}
+
+export function appendFilter(character: string) {
+  const column = activeColumn();
+  if (!column) return;
+  void setFilter(column.filter + character);
+}
+
+export function trimFilter() {
+  const column = activeColumn();
+  if (!column || !column.filter) return false;
+  void setFilter(column.filter.slice(0, -1));
+  return true;
+}
+
+export async function toggleHidden() {
+  if (!store.settings) return;
+  store.settings.showHidden = !store.settings.showHidden;
+  await ipc.setSettings(store.settings).catch(() => undefined);
+  const rootPath = store.columns[0]?.path;
+  if (rootPath) await openPath(rootPath);
+  flash(store.settings.showHidden ? "显示隐藏文件" : "隐藏隐藏文件");
+}
+
+export async function copyCurrent() {
+  const entry = currentEntry();
+  if (!entry) return;
+  try {
+    await ipc.copyPath(entry.path);
+    flash(`已复制：${entry.path}`);
+  } catch (error) {
+    flash(String(error));
+  }
+}
+
+export async function revealCurrent() {
+  const entry = currentEntry();
+  if (!entry) return;
+  try {
+    await ipc.revealPath(entry.path);
+    flash("已在资源管理器中定位");
+  } catch (error) {
+    flash(String(error));
+  }
+}
+
+export async function openCurrent() {
+  const entry = currentEntry();
+  if (!entry) return;
+  await openSelected(entry);
+}
+
+async function openSelected(entry: Entry) {
+  try {
+    await ipc.openEntry(entry.path);
+    flash(`已打开：${entry.name}`);
+  } catch (error) {
+    flash(String(error));
+  }
+}
+
+export async function runWorkspace() {
+  const entry = currentEntry();
+  if (!entry) return;
+  try {
+    await ipc.runWorkspaceCommand(entry.path);
+    flash("已启动工作区命令");
+  } catch (error) {
+    flash(String(error));
+  }
+}
+
+export async function gotoCrumb(path: string) {
+  await openPath(path);
+}
+
+export function breadcrumbs(): { label: string; path: string }[] {
+  const column = activeColumn();
+  if (!column) return [];
+
+  const normalized = column.path.replace(/\//g, "\\");
+  const drive = normalized.match(/^([A-Za-z]:)/);
+  const crumbs: { label: string; path: string }[] = [];
+
+  if (drive) {
+    crumbs.push({ label: drive[1], path: `${drive[1]}\\` });
+    let prefix = `${drive[1]}\\`;
+    const rest = normalized.slice(drive[1].length).replace(/^\\+/, "");
+    for (const segment of rest.split("\\").filter(Boolean)) {
+      prefix = prefix.endsWith("\\") ? `${prefix}${segment}` : `${prefix}\\${segment}`;
+      crumbs.push({ label: segment, path: prefix });
+    }
+    return crumbs;
+  }
+
+  let prefix = "";
+  for (const segment of normalized.split("\\").filter(Boolean)) {
+    prefix = prefix ? `${prefix}\\${segment}` : `\\${segment}`;
+    crumbs.push({ label: segment, path: prefix });
+  }
+  return crumbs;
+}
+
+export function remember(path: string) {
+  if (!store.settings) return;
+  store.settings.lastDir = path;
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    if (store.settings) void ipc.setSettings(store.settings).catch(() => undefined);
+  }, 800);
+}
+
+export async function init() {
+  store.settings = await ipc.getSettings();
+  store.drives = await ipc.getDrives();
+
+  const candidates: string[] = [];
+  if (store.settings.lastDir) candidates.push(store.settings.lastDir);
+  const home = await ipc.resolvePath("~").catch(() => null);
+  if (home) candidates.push(home);
+  for (const drive of store.drives) candidates.push(drive.path);
+  candidates.push("C:\\");
+
+  for (const candidate of candidates) {
+    await openPath(candidate);
+    if (!store.columns[0]?.error) {
+      store.ready = true;
+      return;
+    }
+  }
+
+  store.ready = true;
+}

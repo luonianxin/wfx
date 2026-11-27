@@ -1,0 +1,76 @@
+# WFX
+
+秒开的 Windows 轻量文件浏览器 / 目录选择器。全局热键呼出，Miller 列浏览，键盘直达。
+
+灵感来自 dsh-Desktop 的「选择工作区」弹窗：只做浏览与选择，不加载 Windows Shell 扩展、不生成缩略图、不逐项读取文件属性，所以打开大目录不会被资源管理器那套拖慢。
+
+## 功能
+
+- 全局热键 `Ctrl+Alt+Space` 呼出 / 收起，无边框悬浮置顶，托盘常驻
+- Miller 列浏览：选中文件夹即预览其内容，`Enter` / `→` 深入，`←` / `Backspace` 返回
+- 地址栏支持 `~`、`%USERPROFILE%` 与正反斜杠
+- 当前列前缀过滤：直接输入字符即可筛选
+- 文件与隐藏文件显示开关
+- 复制绝对路径、在资源管理器中定位、用系统默认程序打开
+- 可配置「打开工作区」命令（占位符 `{path}`）
+- 目录列表 Rust 侧 LRU 缓存（64 条），返回上一层不重新读盘
+- 单实例：再次启动只唤出已运行窗口
+
+## 快捷键
+
+| 按键 | 行为 |
+| --- | --- |
+| `Ctrl+Alt+Space` | 呼出 / 收起 |
+| `↑` `↓` | 当前列上下移动 |
+| `→` `Enter` | 进入文件夹 / 打开文件 |
+| `←` `Backspace` | 返回上一层 |
+| 直接输入字符 | 当前列前缀过滤 |
+| `Esc` | 清空过滤 → 收起窗口 |
+| `Ctrl+L` | 编辑路径 |
+| `Ctrl+H` | 显示 / 隐藏隐藏文件 |
+| `Ctrl+C` | 复制选中绝对路径 |
+| `Ctrl+Shift+C` | 复制并收起窗口 |
+| `Ctrl+Enter` | 在资源管理器中显示 |
+| `F5` | 刷新当前列 |
+| `Home` `End` `PgUp` `PgDn` | 跳首尾 / 翻页 |
+
+## 开发
+
+环境要求：Node ≥ 22.13、pnpm、Rust `x86_64-pc-windows-msvc`、Visual Studio C++ Build Tools（含 Windows SDK）、WebView2 Runtime。
+
+构建脚本会自动通过 `vswhere` 找到 C++ 工具链并注入 `VsDevCmd` 环境（见 `scripts/windows-build-env.ps1`、`scripts/native-env.mjs`），无需手动开 Developer Command Prompt。
+
+```powershell
+pnpm install
+pnpm icon            # 生成 assets/app-icon.png 与 src-tauri/icons/*
+pnpm native:check    # cargo check（注入 MSVC 环境）
+pnpm native:dev      # tauri dev
+pnpm native:build    # 产出便携 exe（不打包安装器）
+pnpm build           # 仅前端：vue-tsc + vite build
+```
+
+产物：`src-tauri/target/x86_64-pc-windows-msvc/release/wfx.exe`。
+
+## 配置
+
+`%APPDATA%\wfx\settings.json`：
+
+```json
+{
+  "hotkey": "Ctrl+Alt+Space",
+  "showHidden": false,
+  "includeFiles": true,
+  "hideOnBlur": false,
+  "lastDir": "C:\\Users\\you\\Desktop",
+  "workspaceCommand": "code \"{path}\""
+}
+```
+
+`workspaceCommand` 非空时，底栏会出现「工作区」按钮，把当前选中路径交给该命令（不经过 shell，`{path}` 会被替换为绝对路径）。
+
+## 设计约束
+
+- 不调用 `SHGetFileInfo`：图标按扩展名在本地映射
+- 不在 Rust 侧逐项 `stat`：列表只返回名称 / 是否目录 / 是否隐藏
+- 大目录最多返回 20000 项，超出时底部提示
+- 窗口常驻隐藏，热键只做 `show + focus`，不重建 WebView

@@ -1,0 +1,33 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { DirListing, DriveInfo, EntryStat, Settings } from "@/types";
+
+export const listDir = (path: string, includeHidden: boolean, includeFiles: boolean) =>
+  invoke<DirListing>("list_dir", { path, includeHidden, includeFiles });
+
+export const getDrives = () => invoke<DriveInfo[]>("drives");
+
+export const resolvePath = (input: string, base?: string) =>
+  invoke<string>("resolve_path", { input, base: base ?? null });
+
+export const statEntry = (path: string) => invoke<EntryStat>("stat_entry", { path });
+
+export const openEntry = (path: string) => invoke<void>("open_entry", { path });
+
+export const revealPath = (path: string) => invoke<void>("reveal", { path });
+
+export const copyPath = (text: string) => invoke<void>("copy_path", { text });
+
+export const runWorkspaceCommand = (path: string) =>
+  invoke<void>("run_workspace_command", { path });
+
+export const getSettings = () => invoke<Settings>("get_settings");
+
+export const setSettings = (settings: Settings) => invoke<void>("set_settings", { settings });
+
+export const hotkeyStatus = () => invoke<string | null>("hotkey_status");
+
+export const winReady = () => invoke<void>("win_ready");
+
+export const winHide = () => invoke<void>("win_hide");
+
+export const winToggle = () => invoke<void>("win_toggle");
