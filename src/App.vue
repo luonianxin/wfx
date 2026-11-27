@@ -5,6 +5,7 @@ import TitleBar from "@/components/TitleBar.vue";
 import PathBar from "@/components/PathBar.vue";
 import ColumnView from "@/components/ColumnView.vue";
 import FooterBar from "@/components/FooterBar.vue";
+import SettingsPanel from "@/components/SettingsPanel.vue";
 import * as ipc from "@/lib/ipc";
 import {
   activeColumn,
@@ -37,10 +38,23 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 function onKeyDown(event: KeyboardEvent) {
+  if (store.settingsOpen) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      store.settingsOpen = false;
+    }
+    return;
+  }
+
   if (isTypingTarget(event.target)) return;
 
   const ctrl = event.ctrlKey;
 
+  if (ctrl && event.key === ",") {
+    event.preventDefault();
+    store.settingsOpen = true;
+    return;
+  }
   if (ctrl && event.key.toLowerCase() === "l") {
     event.preventDefault();
     store.pathEditRequest += 1;
@@ -125,6 +139,7 @@ function onKeyDown(event: KeyboardEvent) {
 onMounted(async () => {
   unlisteners.push(
     await listen("wfx:shown", () => {
+      if (store.settingsOpen) store.settingsOpen = false;
       const column = activeColumn();
       if (column?.filter) void setFilter("");
       window.focus();
@@ -161,5 +176,6 @@ onUnmounted(() => {
     <PathBar />
     <ColumnView />
     <FooterBar />
+    <SettingsPanel v-if="store.settingsOpen" />
   </div>
 </template>

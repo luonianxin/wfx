@@ -1,14 +1,40 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
+import type { EntryStat } from "@/types";
 import { copyCurrent, currentEntry, revealCurrent, runWorkspace, store } from "@/store";
+import { statEntry } from "@/lib/ipc";
+import { formatDetail } from "@/lib/format";
 import Icon from "./Icon.vue";
 
 const entry = computed(() => currentEntry());
+const stat = ref<EntryStat | null>(null);
+let statSequence = 0;
+
+watch(
+  entry,
+  async (value) => {
+    const id = ++statSequence;
+    stat.value = null;
+    if (!value) return;
+    try {
+      const result = await statEntry(value.path);
+      if (id === statSequence) stat.value = result;
+    } catch {
+      // A file may disappear between listing and stat; the row simply shows no detail.
+    }
+  },
+  { immediate: true },
+);
+
+const detail = computed(() =>
+  entry.value ? formatDetail(entry.value.isDir, stat.value) : "",
+);
 </script>
 
 <template>
   <footer class="footer">
     <div class="footer-path" :title="entry?.path ?? ''">{{ entry?.path ?? "未选择" }}</div>
+    <div class="footer-detail">{{ detail }}</div>
     <div class="footer-status">{{ store.status }}</div>
     <div class="footer-actions">
       <button class="action-btn" :disabled="!entry" title="复制路径 (Ctrl+C)" @click="copyCurrent()">

@@ -7,6 +7,7 @@ export const store = reactive({
   columns: [] as ColumnState[],
   active: 0,
   settings: null as Settings | null,
+  settingsOpen: false,
   drives: [] as DriveInfo[],
   status: "",
   pathEditRequest: 0,
@@ -348,6 +349,18 @@ export function remember(path: string) {
   saveTimer = window.setTimeout(() => {
     if (store.settings) void ipc.setSettings(store.settings).catch(() => undefined);
   }, 800);
+}
+
+export async function saveSettings(next: Settings) {
+  const rootPath = store.columns[0]?.path ?? null;
+  const needsReload =
+    store.settings?.includeFiles !== next.includeFiles ||
+    store.settings?.showHidden !== next.showHidden;
+  await ipc.setSettings(next);
+  store.settings = next;
+  if (needsReload && rootPath) {
+    await openPath(rootPath);
+  }
 }
 
 export async function init() {

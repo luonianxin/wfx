@@ -33,14 +33,14 @@ pub fn set_settings(
         .map(|current| current.hotkey.clone())
         .unwrap_or_default();
 
+    if previous_hotkey != settings.hotkey {
+        crate::swap_hotkey(&app, &previous_hotkey, &settings.hotkey)?;
+    }
+
     settings.save()?;
 
     if let Ok(mut guard) = state.settings.lock() {
-        *guard = settings.clone();
-    }
-
-    if previous_hotkey != settings.hotkey {
-        crate::reregister_hotkey(&app, &previous_hotkey, &settings.hotkey);
+        *guard = settings;
     }
 
     Ok(())

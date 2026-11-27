@@ -163,25 +163,20 @@ fn register_from_settings(app: &AppHandle) {
     }
 }
 
-pub fn reregister_hotkey(app: &AppHandle, previous: &str, next: &str) {
-    if let Ok(shortcut) = Shortcut::from_str(previous) {
-        let _ = app.global_shortcut().unregister(shortcut);
+pub fn swap_hotkey(app: &AppHandle, previous: &str, next: &str) -> Result<(), String> {
+    let parsed = Shortcut::from_str(next).map_err(|error| format!("无效的热键：{error}"))?;
+
+    if let Ok(old) = Shortcut::from_str(previous) {
+        let _ = app.global_shortcut().unregister(old);
     }
 
-    let failure = match Shortcut::from_str(next) {
-        Ok(shortcut) => app
-            .global_shortcut()
-            .register(shortcut)
-            .err()
-            .map(|error| error.to_string()),
-        Err(error) => Some(format!("{next}: {error}")),
-    };
-
-    match failure {
-        None => record_hotkey_error(app, None),
-        Some(error) => {
-            record_hotkey_error(app, Some(error.clone()));
-            let _ = app.emit("wfx:hotkey-failed", error);
+    if let Err(error) = app.global_shortcut().register(parsed) {
+        if let Ok(old) = Shortcut::from_str(previous) {
+            let _ = app.global_shortcut().register(old);
         }
+        return Err(format!("热键注册失败：{error}"));
     }
+
+    record_hotkey_error(app, None);
+    Ok(())
 }
