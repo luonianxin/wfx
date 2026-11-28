@@ -1,7 +1,7 @@
 {
   "name": "wfx",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Fast, lightweight Windows file browser and folder picker",
   "scripts": {
@@ -12,6 +12,7 @@
     "icon": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-icon.ps1 && tauri icon assets/app-icon.png",
     "native:dev": "node scripts/native.mjs dev",
     "native:check": "node scripts/native.mjs check",
+    "native:test": "node scripts/native.mjs test",
     "native:build": "node scripts/native.mjs build"
   },
   "dependencies": {

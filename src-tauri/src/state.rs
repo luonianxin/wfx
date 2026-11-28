@@ -52,4 +52,9 @@ impl DirCache {
             }
         }
     }
+
+    pub fn clear(&mut self) {
+        self.order.clear();
+        self.map.clear();
+    }
 }

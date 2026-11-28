@@ -1,5 +1,13 @@
 import { reactive } from "vue";
-import type { ColumnState, DriveInfo, Entry, Settings } from "@/types";
+import type {
+  ColumnState,
+  DriveInfo,
+  Entry,
+  MenuState,
+  PathInfo,
+  PromptState,
+  Settings,
+} from "@/types";
 import * as ipc from "@/lib/ipc";
 
 export const store = reactive({
@@ -12,6 +20,10 @@ export const store = reactive({
   status: "",
   pathEditRequest: 0,
   hotkeyError: "",
+  clipboard: null as { paths: string[]; cut: boolean } | null,
+  prompt: null as PromptState | null,
+  menu: null as MenuState | null,
+  info: null as PathInfo | null,
 });
 
 let requestSequence = 0;
@@ -230,6 +242,128 @@ export async function refresh() {
   await load(column);
   await syncPreview(store.active);
   flash("已刷新");
+}
+
+export async function reloadActive(selectName?: string) {
+  const column = activeColumn();
+  if (!column) return;
+  await load(column);
+  if (selectName) {
+    const rows = filteredEntries(column);
+    const index = rows.findIndex(
+      (entry) => entry.name.toLowerCase() === selectName.toLowerCase(),
+    );
+    if (index >= 0) column.selected = index;
+  }
+  await syncPreview(store.active);
+}
+
+function baseName(path: string): string {
+  const normalized = path.replace(/[\\/]+$/, "");
+  const index = Math.max(normalized.lastIndexOf("\\"), normalized.lastIndexOf("/"));
+  return index >= 0 ? normalized.slice(index + 1) : normalized;
+}
+
+export function openContextMenu(x: number, y: number, entry: Entry | null) {
+  store.menu = { x, y, path: entry?.path ?? null, isDir: entry?.isDir ?? false };
+}
+
+export function closeContextMenu() {
+  store.menu = null;
+}
+
+export function beginCreate(kind: "folder" | "file") {
+  const column = activeColumn();
+  if (!column) return;
+  store.menu = null;
+  store.prompt = {
+    mode: kind,
+    title: kind === "folder" ? "新建文件夹" : "新建文件",
+    label: "名称",
+    value: kind === "folder" ? "新建文件夹" : "新建文本文档.txt",
+    parent: column.path,
+  };
+}
+
+export function beginRename() {
+  const entry = currentEntry();
+  if (!entry) return;
+  store.menu = null;
+  store.prompt = {
+    mode: "rename",
+    title: "重命名",
+    label: "新名称",
+    value: entry.name,
+    target: entry.path,
+  };
+}
+
+export async function submitPrompt(value: string) {
+  const prompt = store.prompt;
+  if (!prompt) return;
+
+  if (prompt.mode === "rename") {
+    const newPath = await ipc.renameEntry(prompt.target ?? "", value);
+    store.prompt = null;
+    await reloadActive(baseName(newPath));
+    flash("已重命名");
+    return;
+  }
+
+  const created = await ipc.createEntry(
+    prompt.parent ?? "",
+    value,
+    prompt.mode === "folder",
+  );
+  store.prompt = null;
+  await reloadActive(baseName(created));
+  flash(prompt.mode === "folder" ? "已新建文件夹" : "已新建文件");
+}
+
+export function copySelection(cut: boolean) {
+  const entry = currentEntry();
+  if (!entry) return;
+  store.clipboard = { paths: [entry.path], cut };
+  flash(cut ? `已剪切：${entry.name}` : `已复制：${entry.name}`);
+}
+
+export async function paste(dest?: string) {
+  const clip = store.clipboard;
+  const target = dest ?? activeColumn()?.path;
+  if (!clip || !target) return;
+  try {
+    await ipc.transferEntries(clip.paths, target, clip.cut);
+    if (clip.cut) store.clipboard = null;
+    await reloadActive();
+    flash(clip.cut ? "已移动" : "已粘贴");
+  } catch (error) {
+    flash(String(error));
+  }
+}
+
+export async function showProperties() {
+  const entry = currentEntry();
+  if (!entry) return;
+  store.menu = null;
+  try {
+    store.info = await ipc.pathInfo(entry.path);
+  } catch (error) {
+    flash(String(error));
+  }
+}
+
+export function closeInfo() {
+  store.info = null;
+}
+
+export async function openSystemProperties() {
+  const info = store.info;
+  if (!info) return;
+  try {
+    await ipc.showProperties(info.path);
+  } catch (error) {
+    flash(String(error));
+  }
 }
 
 export async function setFilter(text: string) {

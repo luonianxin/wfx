@@ -17,8 +17,10 @@ if (mode === "check") {
   child = tauriProcess(["dev", "--target", target]);
 } else if (mode === "build") {
   child = tauriProcess(["build", "--target", target, "--no-bundle", "--features", "custom-protocol"]);
+} else if (mode === "test") {
+  child = cargoProcess(["test", "--target", target, "--manifest-path", manifest, "--lib"]);
 } else {
-  throw new Error("usage: node scripts/native.mjs [check|dev|build]");
+  throw new Error("usage: node scripts/native.mjs [check|dev|build|test]");
 }
 
 process.exitCode = await waitForChild(child);

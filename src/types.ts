@@ -42,3 +42,35 @@ export interface ColumnState {
   truncated: boolean;
   loadId: number;
 }
+
+export type PromptMode = "folder" | "file" | "rename";
+
+export interface PromptState {
+  mode: PromptMode;
+  title: string;
+  label: string;
+  value: string;
+  parent?: string;
+  target?: string;
+}
+
+export interface MenuState {
+  x: number;
+  y: number;
+  path: string | null;
+  isDir: boolean;
+}
+
+export interface PathInfo {
+  name: string;
+  path: string;
+  isDir: boolean;
+  size: number;
+  created: number | null;
+  modified: number | null;
+  accessed: number | null;
+  readonly: boolean;
+  hidden: boolean;
+  system: boolean;
+  archive: boolean;
+}

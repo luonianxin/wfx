@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DirListing, DriveInfo, EntryStat, Settings } from "@/types";
+import type { DirListing, DriveInfo, EntryStat, PathInfo, Settings } from "@/types";
 
 export const listDir = (path: string, includeHidden: boolean, includeFiles: boolean) =>
   invoke<DirListing>("list_dir", { path, includeHidden, includeFiles });
@@ -19,6 +19,19 @@ export const copyPath = (text: string) => invoke<void>("copy_path", { text });
 
 export const runWorkspaceCommand = (path: string) =>
   invoke<void>("run_workspace_command", { path });
+
+export const createEntry = (parent: string, name: string, isDir: boolean) =>
+  invoke<string>("create_entry", { parent, name, isDir });
+
+export const renameEntry = (path: string, newName: string) =>
+  invoke<string>("rename_entry", { path, newName });
+
+export const transferEntries = (paths: string[], dest: string, cut: boolean) =>
+  invoke<void>("transfer_entries", { paths, dest, cut });
+
+export const showProperties = (path: string) => invoke<void>("show_properties", { path });
+
+export const pathInfo = (path: string) => invoke<PathInfo>("path_info", { path });
 
 export const getSettings = () => invoke<Settings>("get_settings");
 

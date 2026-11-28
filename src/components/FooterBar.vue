@@ -37,8 +37,13 @@ const detail = computed(() =>
     <div class="footer-detail">{{ detail }}</div>
     <div class="footer-status">{{ store.status }}</div>
     <div class="footer-actions">
-      <button class="action-btn" :disabled="!entry" title="复制路径 (Ctrl+C)" @click="copyCurrent()">
-        <Icon name="copy" :size="13" /><span>复制</span>
+      <button
+        class="action-btn"
+        :disabled="!entry"
+        title="复制路径 (Ctrl+Shift+C)"
+        @click="copyCurrent()"
+      >
+        <Icon name="copy" :size="13" /><span>复制路径</span>
       </button>
       <button
         class="action-btn"

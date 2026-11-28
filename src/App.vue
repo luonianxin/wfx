@@ -6,20 +6,30 @@ import PathBar from "@/components/PathBar.vue";
 import ColumnView from "@/components/ColumnView.vue";
 import FooterBar from "@/components/FooterBar.vue";
 import SettingsPanel from "@/components/SettingsPanel.vue";
+import ContextMenu from "@/components/ContextMenu.vue";
+import PromptDialog from "@/components/PromptDialog.vue";
+import InfoPanel from "@/components/InfoPanel.vue";
 import * as ipc from "@/lib/ipc";
 import {
   activeColumn,
   appendFilter,
   ascend,
+  beginCreate,
+  beginRename,
+  closeContextMenu,
+  closeInfo,
   copyCurrent,
+  copySelection,
   descend,
   flash,
   init,
   move,
   moveToEdge,
+  paste,
   refresh,
   revealCurrent,
   setFilter,
+  showProperties,
   store,
   toggleHidden,
   trimFilter,
@@ -38,6 +48,30 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 function onKeyDown(event: KeyboardEvent) {
+  if (store.prompt) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      store.prompt = null;
+    }
+    return;
+  }
+
+  if (store.menu) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeContextMenu();
+    }
+    return;
+  }
+
+  if (store.info) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeInfo();
+    }
+    return;
+  }
+
   if (store.settingsOpen) {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -55,6 +89,11 @@ function onKeyDown(event: KeyboardEvent) {
     store.settingsOpen = true;
     return;
   }
+  if (ctrl && event.shiftKey && event.key.toLowerCase() === "n") {
+    event.preventDefault();
+    beginCreate("folder");
+    return;
+  }
   if (ctrl && event.key.toLowerCase() === "l") {
     event.preventDefault();
     store.pathEditRequest += 1;
@@ -67,9 +106,31 @@ function onKeyDown(event: KeyboardEvent) {
   }
   if (ctrl && event.key.toLowerCase() === "c") {
     event.preventDefault();
-    void copyCurrent().then(() => {
-      if (event.shiftKey) void ipc.winHide();
-    });
+    if (event.shiftKey) {
+      void copyCurrent();
+    } else {
+      copySelection(false);
+    }
+    return;
+  }
+  if (ctrl && event.key.toLowerCase() === "x") {
+    event.preventDefault();
+    copySelection(true);
+    return;
+  }
+  if (ctrl && event.key.toLowerCase() === "v") {
+    event.preventDefault();
+    void paste();
+    return;
+  }
+  if (event.key === "F2") {
+    event.preventDefault();
+    beginRename();
+    return;
+  }
+  if (event.altKey && event.key === "Enter") {
+    event.preventDefault();
+    void showProperties();
     return;
   }
   if (ctrl && event.key === "Enter") {
@@ -171,11 +232,14 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app">
+  <div class="app" @contextmenu.prevent>
     <TitleBar />
     <PathBar />
     <ColumnView />
     <FooterBar />
     <SettingsPanel v-if="store.settingsOpen" />
+    <ContextMenu v-if="store.menu" />
+    <PromptDialog v-if="store.prompt" />
+    <InfoPanel v-if="store.info" />
   </div>
 </template>

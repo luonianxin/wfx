@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import type { ColumnState } from "@/types";
-import { activateEntry, filteredEntries, focusColumn } from "@/store";
+import { activateEntry, filteredEntries, focusColumn, openContextMenu } from "@/store";
 import EntryRow from "./EntryRow.vue";
 
 const ROW = 28;
@@ -48,6 +48,17 @@ function scrollSelectedIntoView() {
 
 watch(() => props.column.selected, scrollSelectedIntoView);
 watch(() => props.active, scrollSelectedIntoView);
+
+function onRowMenu(offset: number, event: MouseEvent) {
+  const absolute = start.value + offset;
+  const entry = rows.value[absolute] ?? null;
+  void focusColumn(props.index, absolute);
+  openContextMenu(event.clientX, event.clientY, entry);
+}
+
+function onEmptyMenu(event: MouseEvent) {
+  openContextMenu(event.clientX, event.clientY, null);
+}
 watch(rows, () => {
   scrollTop.value = 0;
   if (scroller.value) scroller.value.scrollTop = 0;
@@ -73,7 +84,7 @@ onUnmounted(() => observer?.disconnect());
     <div v-else-if="!rows.length" class="column-state">
       {{ column.filter ? "没有匹配项" : "空文件夹" }}
     </div>
-    <div v-else ref="scroller" class="column-scroll" @scroll.passive="onScroll">
+    <div v-else ref="scroller" class="column-scroll" @scroll.passive="onScroll" @contextmenu.prevent.stop="onEmptyMenu">
       <div class="virtual" :style="{ height: `${totalHeight}px` }">
         <div :style="{ transform: `translateY(${start * ROW}px)` }">
           <EntryRow
@@ -84,6 +95,7 @@ onUnmounted(() => observer?.disconnect());
             :prefix="prefix"
             @select="focusColumn(index, start + offset)"
             @open="activateEntry(index, start + offset)"
+            @menu="onRowMenu(offset, $event)"
           />
         </div>
       </div>

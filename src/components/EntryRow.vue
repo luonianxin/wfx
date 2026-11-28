@@ -13,6 +13,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [];
   open: [];
+  menu: [event: MouseEvent];
 }>();
 
 const icon = computed(() => iconFor(props.entry));
@@ -33,6 +34,7 @@ const highlight = computed(() => {
     :title="entry.path"
     @click="emit('select')"
     @dblclick="emit('open')"
+    @contextmenu.prevent.stop="emit('menu', $event)"
   >
     <Icon :name="icon" :size="15" class="row-icon" />
     <span class="row-name">

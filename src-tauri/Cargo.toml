@@ -1,6 +1,6 @@
 [package]
 name = "wfx"
-version = "0.2.0"
+version = "0.3.0"
 description = "Fast, lightweight Windows file browser and folder picker"
 edition = "2021"
 rust-version = "1.88.0"
@@ -26,7 +26,7 @@ serde_json = "1"
 dirs = "6"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_WindowsProgramming", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]
 opt-level = "s"
