@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "WFX 架构：单进程 Tauri 与分层命令",
+    "locale": "zh-CN",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "ui",
+      "type": "frontend",
+      "label": "Vue 视图层",
+      "sublabel": "Miller 列 · 路径栏 · 面板",
+      "pos": [30, 140],
+      "size": [150, 66]
+    },
+    {
+      "id": "store",
+      "type": "frontend",
+      "label": "响应式 Store",
+      "sublabel": "columns · clipboard · prompt",
+      "pos": [210, 140],
+      "size": [150, 66],
+      "tag": "store.ts"
+    },
+    {
+      "id": "ipc",
+      "type": "frontend",
+      "label": "IPC 封装",
+      "sublabel": "invoke · 类型化参数",
+      "pos": [390, 140],
+      "size": [140, 66],
+      "tag": "lib/ipc.ts"
+    },
+    {
+      "id": "cmds_fs",
+      "type": "backend",
+      "label": "命令：目录读取",
+      "sublabel": "list_dir · drives · resolve",
+      "pos": [570, 60],
+      "size": [180, 66],
+      "tag": "commands/fs.rs"
+    },
+    {
+      "id": "cmds_ops",
+      "type": "backend",
+      "label": "命令：文件与动作",
+      "sublabel": "create · rename · transfer",
+      "pos": [570, 214],
+      "size": [180, 66],
+      "tag": "fileops.rs · act.rs"
+    },
+    {
+      "id": "state",
+      "type": "backend",
+      "label": "AppState",
+      "sublabel": "设置 · LRU 目录缓存",
+      "pos": [800, 137],
+      "size": [150, 66],
+      "tag": "Mutex + 失效"
+    },
+    {
+      "id": "runtime",
+      "type": "backend",
+      "label": "Tauri 运行时",
+      "sublabel": "托盘 · 热键 · 单实例",
+      "pos": [390, 430],
+      "size": [160, 66],
+      "tag": "lib.rs"
+    },
+    {
+      "id": "plugins",
+      "type": "backend",
+      "label": "Tauri 插件",
+      "sublabel": "剪贴板 · opener · 热键",
+      "pos": [570, 430],
+      "size": [170, 66]
+    },
+    {
+      "id": "fs",
+      "type": "external",
+      "label": "Windows 文件系统",
+      "sublabel": "NTFS · 用户目录 · 驱动器",
+      "pos": [990, 60],
+      "size": [160, 66]
+    },
+    {
+      "id": "win32",
+      "type": "external",
+      "label": "Win32 Shell",
+      "sublabel": "ShellExecuteEx",
+      "pos": [990, 214],
+      "size": [160, 66]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Tauri 单进程 · WebView2 + Rust",
+      "wraps": ["ui", "store", "ipc", "cmds_fs", "cmds_ops", "state", "runtime", "plugins"],
+      "pad": 22
+    },
+    {
+      "kind": "region",
+      "label": "Windows 系统",
+      "wraps": ["fs", "win32"],
+      "pad": 22
+    }
+  ],
+  "connections": [
+    { "from": "ui", "to": "store" },
+    { "from": "store", "to": "ipc" },
+    { "from": "ipc", "to": "cmds_fs", "label": "读目录" },
+    { "from": "ipc", "to": "cmds_ops", "label": "写操作" },
+    {
+      "from": "ipc",
+      "to": "runtime",
+      "label": "窗口显隐",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    { "from": "cmds_fs", "to": "state", "label": "缓存" },
+    { "from": "cmds_ops", "to": "state", "label": "失效缓存", "variant": "dashed" },
+    { "from": "cmds_fs", "to": "fs", "label": "std::fs" },
+    { "from": "cmds_ops", "to": "fs", "label": "递归复制", "labelDy": 60 },
+    { "from": "cmds_ops", "to": "win32", "label": "属性对话框" },
+    {
+      "from": "cmds_ops",
+      "to": "plugins",
+      "label": "剪贴板 · 打开",
+      "fromSide": "bottom",
+      "toSide": "top"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "从 DBX 借鉴",
+      "items": [
+        "单 app 结构，裁掉 monorepo、pinia、router、i18n",
+        "窗口 visible:false，前端 mount 后再 show，避免白闪",
+        "命令按域拆分（fs / fileops / act / win）统一注册"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "性能取舍",
+      "items": [
+        "不调用 SHGetFileInfo，图标按扩展名本地映射",
+        "列表只返回名称 / 是否目录 / 是否隐藏，不逐项 stat",
+        "Rust 侧 64 条 LRU 缓存，写操作成功后整体失效"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "踩坑与反哺",
+      "items": [
+        "Vue 响应式只认代理，改原始对象不触发更新",
+        "加了缓存就必须在写操作后失效，否则列表不刷新",
+        "WebView2 默认右键菜单需全局抑制，否则漏到界面上"
+      ]
+    }
+  ]
+}

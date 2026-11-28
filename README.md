@@ -4,6 +4,8 @@
 
 灵感来自 dsh-Desktop 的「选择工作区」弹窗：只做浏览与选择，不加载 Windows Shell 扩展、不生成缩略图、不逐项读取文件属性，所以打开大目录不会被资源管理器那套拖慢。
 
+架构说明与交互式架构图见 [docs/architecture.md](docs/architecture.md)。
+
 ## 功能
 
 - 全局热键 `Ctrl+Alt+Space` 呼出 / 收起，无边框悬浮置顶，托盘常驻
