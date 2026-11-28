@@ -1,4 +1,5 @@
-import { dirname, join } from "node:path";
+import { copyFileSync, mkdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cargoProcess, tauriProcess, waitForChild } from "./native-env.mjs";
 
@@ -20,3 +21,13 @@ if (mode === "check") {
 }
 
 process.exitCode = await waitForChild(child);
+
+if (mode === "build" && process.exitCode === 0) {
+  const targetDir = resolve(process.env.CARGO_TARGET_DIR ?? join(root, "src-tauri", "target"));
+  const binary = join(targetDir, target, "release", "wfx.exe");
+  const outputDir = join(root, "release");
+  mkdirSync(outputDir, { recursive: true });
+  const destination = join(outputDir, "wfx.exe");
+  copyFileSync(binary, destination);
+  console.log(`exe 已复制到 ${destination}`);
+}

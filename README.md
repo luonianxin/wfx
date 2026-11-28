@@ -53,7 +53,7 @@ pnpm native:build    # 产出便携 exe（不打包安装器）
 pnpm build           # 仅前端：vue-tsc + vite build
 ```
 
-产物：`src-tauri/target/x86_64-pc-windows-msvc/release/wfx.exe`。
+产物：`src-tauri/target/x86_64-pc-windows-msvc/release/wfx.exe`。`pnpm native:build` 成功后会自动把它复制到仓库根目录的 `release/wfx.exe`，直接双击即可运行。
 
 ## 配置
 
