@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { EntryStat } from "@/types";
-import { copyCurrent, currentEntry, revealCurrent, runWorkspace, store } from "@/store";
+import { copyCurrent, currentEntry, requestDelete, revealCurrent, runWorkspace, store } from "@/store";
 import { statEntry } from "@/lib/ipc";
 import { formatDetail } from "@/lib/format";
 import Icon from "./Icon.vue";
@@ -61,6 +61,14 @@ const detail = computed(() =>
         @click="runWorkspace()"
       >
         <Icon name="terminal" :size="13" /><span>工作区</span>
+      </button>
+      <button
+        class="action-btn danger"
+        :disabled="!entry"
+        title="移到回收站 (Delete)"
+        @click="requestDelete()"
+      >
+        <Icon name="trash" :size="13" /><span>删除</span>
       </button>
     </div>
   </footer>

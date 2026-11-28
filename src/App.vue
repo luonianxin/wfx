@@ -9,6 +9,7 @@ import SettingsPanel from "@/components/SettingsPanel.vue";
 import ContextMenu from "@/components/ContextMenu.vue";
 import PromptDialog from "@/components/PromptDialog.vue";
 import InfoPanel from "@/components/InfoPanel.vue";
+import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import * as ipc from "@/lib/ipc";
 import {
   activeColumn,
@@ -16,6 +17,7 @@ import {
   ascend,
   beginCreate,
   beginRename,
+  cancelDelete,
   closeContextMenu,
   closeInfo,
   copyCurrent,
@@ -27,6 +29,7 @@ import {
   moveToEdge,
   paste,
   refresh,
+  requestDelete,
   revealCurrent,
   setFilter,
   showProperties,
@@ -48,6 +51,14 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 function onKeyDown(event: KeyboardEvent) {
+  if (store.pendingDelete) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancelDelete();
+    }
+    return;
+  }
+
   if (store.prompt) {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -173,6 +184,10 @@ function onKeyDown(event: KeyboardEvent) {
       event.preventDefault();
       if (!trimFilter()) void ascend();
       return;
+    case "Delete":
+      event.preventDefault();
+      requestDelete();
+      return;
     case "Home":
       event.preventDefault();
       moveToEdge("start");
@@ -241,5 +256,6 @@ onUnmounted(() => {
     <ContextMenu v-if="store.menu" />
     <PromptDialog v-if="store.prompt" />
     <InfoPanel v-if="store.info" />
+    <ConfirmDialog v-if="store.pendingDelete" />
   </div>
 </template>

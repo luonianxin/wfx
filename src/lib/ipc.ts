@@ -29,6 +29,8 @@ export const renameEntry = (path: string, newName: string) =>
 export const transferEntries = (paths: string[], dest: string, cut: boolean) =>
   invoke<void>("transfer_entries", { paths, dest, cut });
 
+export const deleteEntry = (path: string) => invoke<void>("delete_entry", { path });
+
 export const showProperties = (path: string) => invoke<void>("show_properties", { path });
 
 export const pathInfo = (path: string) => invoke<PathInfo>("path_info", { path });

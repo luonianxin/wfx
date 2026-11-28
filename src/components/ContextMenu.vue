@@ -7,6 +7,7 @@ import {
   copyCurrent,
   copySelection,
   paste,
+  requestDelete,
   revealCurrent,
   showProperties,
   store,
@@ -51,6 +52,8 @@ const items = computed<MenuItem[]>(() => {
     { id: "properties", label: "属性", hint: "Alt+Enter" },
     { id: "reveal", label: "在资源管理器中显示" },
     { id: "copy-path", label: "复制路径", hint: "Ctrl+Shift+C" },
+    { separator: true },
+    { id: "delete", label: "删除", hint: "Del" },
   ];
 });
 
@@ -106,6 +109,9 @@ function run(id?: string) {
       break;
     case "copy-path":
       void copyCurrent();
+      break;
+    case "delete":
+      requestDelete();
       break;
   }
 }

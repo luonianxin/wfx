@@ -24,6 +24,7 @@ export const store = reactive({
   prompt: null as PromptState | null,
   menu: null as MenuState | null,
   info: null as PathInfo | null,
+  pendingDelete: null as Entry | null,
 });
 
 let requestSequence = 0;
@@ -347,6 +348,30 @@ export async function showProperties() {
   store.menu = null;
   try {
     store.info = await ipc.pathInfo(entry.path);
+  } catch (error) {
+    flash(String(error));
+  }
+}
+
+export function requestDelete() {
+  const entry = currentEntry();
+  if (!entry) return;
+  store.menu = null;
+  store.pendingDelete = entry;
+}
+
+export function cancelDelete() {
+  store.pendingDelete = null;
+}
+
+export async function confirmDelete() {
+  const entry = store.pendingDelete;
+  if (!entry) return;
+  store.pendingDelete = null;
+  try {
+    await ipc.deleteEntry(entry.path);
+    await reloadActive();
+    flash(`已移到回收站：${entry.name}`);
   } catch (error) {
     flash(String(error));
   }

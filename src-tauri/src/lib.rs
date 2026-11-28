@@ -60,6 +60,7 @@ pub fn run() {
             commands::fileops::create_entry,
             commands::fileops::rename_entry,
             commands::fileops::transfer_entries,
+            commands::fileops::delete_entry,
             commands::fileops::path_info,
             commands::fileops::show_properties,
             commands::settings::get_settings,

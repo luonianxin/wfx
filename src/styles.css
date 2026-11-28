@@ -589,6 +589,31 @@ body {
   width: min(380px, 100%);
 }
 
+.confirm-sheet {
+  width: min(400px, 100%);
+}
+
+.confirm-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.action-btn.danger:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.sheet-btn.danger {
+  border-color: transparent;
+  background: var(--danger);
+  color: #fff;
+}
+
+.sheet-btn.danger:hover {
+  background: var(--danger);
+  filter: brightness(1.08);
+}
+
 .info-sheet {
   width: min(460px, 100%);
 }

@@ -258,6 +258,34 @@ fn to_millis(time: std::io::Result<SystemTime>) -> Option<i64> {
 }
 
 #[tauri::command]
+pub async fn delete_entry(
+    state: tauri::State<'_, AppState>,
+    path: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || delete_blocking(&path))
+        .await
+        .map_err(|error| error.to_string())??;
+    invalidate(&state);
+    Ok(())
+}
+
+fn delete_blocking(path: &str) -> Result<(), String> {
+    let target = PathBuf::from(path);
+    validate_deletable(&target)?;
+    trash::delete(&target).map_err(|error| error.to_string())
+}
+
+fn validate_deletable(target: &Path) -> Result<(), String> {
+    if !target.exists() {
+        return Err("路径不存在".to_string());
+    }
+    if target.parent().is_none() || target.file_name().is_none() {
+        return Err("不能删除驱动器根目录".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub fn path_info(path: String) -> Result<PathInfo, String> {
     let target = PathBuf::from(&path);
     let metadata = fs::symlink_metadata(&target).map_err(|error| error.to_string())?;
@@ -353,6 +381,17 @@ mod tests {
         assert!(validate_name("trailing.").is_err());
         assert!(validate_name("CON").is_err());
         assert!(validate_name("con.txt").is_err());
+    }
+
+    #[test]
+    fn refuses_to_delete_missing_or_root_paths() {
+        assert!(validate_deletable(Path::new("C:\\")).is_err());
+        assert!(validate_deletable(Path::new("__wfx_missing__")).is_err());
+
+        let root = scratch("delete");
+        let file = create_blocking(&root.to_string_lossy(), "note.txt", false).unwrap();
+        assert!(validate_deletable(Path::new(&file)).is_ok());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
