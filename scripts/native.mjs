@@ -1,4 +1,5 @@
-import { copyFileSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cargoProcess, tauriProcess, waitForChild } from "./native-env.mjs";
@@ -25,9 +26,21 @@ process.exitCode = await waitForChild(child);
 if (mode === "build" && process.exitCode === 0) {
   const targetDir = resolve(process.env.CARGO_TARGET_DIR ?? join(root, "src-tauri", "target"));
   const binary = join(targetDir, target, "release", "wfx.exe");
-  const outputDir = join(root, "release");
+  const { productName, version } = JSON.parse(
+    readFileSync(join(root, "src-tauri", "tauri.conf.json"), "utf8"),
+  );
+  const arch = target.startsWith("aarch64") ? "arm64" : "x64";
+  const packageName = `${productName}-${version}-${arch}-portable`;
+  const outputDir = join(root, "release", packageName);
   mkdirSync(outputDir, { recursive: true });
   const destination = join(outputDir, "wfx.exe");
   copyFileSync(binary, destination);
   console.log(`exe 已复制到 ${destination}`);
+
+  const releaseDir = join(root, "release");
+  const zipPath = join(releaseDir, `${packageName}.zip`);
+  execFileSync("tar", ["-a", "-c", "-f", zipPath, "-C", releaseDir, packageName], {
+    stdio: "inherit",
+  });
+  console.log(`压缩包已生成 ${zipPath}`);
 }
