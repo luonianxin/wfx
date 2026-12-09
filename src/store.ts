@@ -4,9 +4,11 @@ import type {
   DriveInfo,
   Entry,
   MenuState,
+  OpenRequest,
   PathInfo,
   PromptState,
   Settings,
+  ShellStatus,
 } from "@/types";
 import * as ipc from "@/lib/ipc";
 
@@ -25,6 +27,7 @@ export const store = reactive({
   menu: null as MenuState | null,
   info: null as PathInfo | null,
   pendingDelete: null as Entry | null,
+  shell: null as ShellStatus | null,
 });
 
 let requestSequence = 0;
@@ -84,18 +87,21 @@ function currentSettings(): Settings {
 function parentOf(path: string): string | null {
   const normalized = path.replace(/[\\/]+$/, "");
   if (/^[A-Za-z]:$/.test(normalized)) return null;
+  if (/^\\\\[^\\]+\\([^\\]+)$/.test(normalized)) return null; // UNC share root
   const index = Math.max(normalized.lastIndexOf("\\"), normalized.lastIndexOf("/"));
   if (index < 0) return null;
   const parent = normalized.slice(0, index);
-  if (!parent) return null;
+  if (!parent || /^\\\\[^\\]+$/.test(parent)) return null;
   return /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
 }
 
-async function load(column: ColumnState, force = false) {
+async function load(column: ColumnState, force = false, silent = false) {
   const id = ++requestSequence;
   column.loadId = id;
-  column.loading = true;
-  column.error = null;
+  if (!silent) {
+    column.loading = true;
+    column.error = null;
+  }
 
   const settings = currentSettings();
   const previousName = filteredEntries(column)[column.selected]?.name ?? null;
@@ -123,6 +129,10 @@ async function load(column: ColumnState, force = false) {
     column.selected = previousIndex >= 0 ? previousIndex : 0;
   } catch (error) {
     if (column.loadId !== id) return;
+    if (silent) {
+      if (!column.entries.length) column.loading = false;
+      return;
+    }
     column.entries = [];
     column.truncated = false;
     column.loading = false;
@@ -161,6 +171,36 @@ export async function openPath(path: string) {
   const column = await pushColumn(0, path);
   await syncPreview(0);
   remember(column.path);
+}
+
+export async function openPathAndSelect(input: string, selectPath?: string | null) {
+  const target = await ipc.openTarget(input);
+  await openPath(target.path);
+  const wanted = selectPath ?? target.select;
+  if (!wanted) return;
+  const column = store.columns[0];
+  if (!column) return;
+  const needle = wanted.toLowerCase();
+  const index = column.entries.findIndex(
+    (entry) => entry.path.toLowerCase() === needle || entry.name.toLowerCase() === needle,
+  );
+  if (index >= 0) await select(index);
+}
+
+export async function openFromShell(request: OpenRequest) {
+  try {
+    if (request.path) {
+      await openPathAndSelect(request.path, request.select);
+      return;
+    }
+    if (request.shellOpen) {
+      const home = await ipc.resolvePath("~").catch(() => null);
+      const fallback = store.settings?.lastDir ?? home;
+      if (fallback) await openPath(fallback);
+    }
+  } catch (error) {
+    flash(String(error));
+  }
 }
 
 export async function select(index: number) {
@@ -242,12 +282,39 @@ export async function ascend() {
   await openPath(parent);
 }
 
-export async function refresh() {
+export async function refresh(options: { silent?: boolean; flash?: boolean } = {}) {
   if (!store.columns.length) return;
   const columns = [...store.columns];
-  await Promise.all(columns.map((column) => load(column, true)));
+  await Promise.all(columns.map((column) => load(column, true, options.silent)));
   await syncPreview(store.active);
-  flash("已刷新");
+  if (options.flash !== false && !options.silent) flash("已刷新");
+}
+
+export async function refreshVisible() {
+  await refresh({ silent: true });
+}
+
+export async function loadShellStatus() {
+  try {
+    store.shell = await ipc.shellStatus();
+  } catch (error) {
+    flash(String(error));
+  }
+}
+
+export async function enableShellIntegration() {
+  store.shell = await ipc.enableShell();
+  flash("已接管默认文件夹打开");
+}
+
+export async function disableShellIntegration() {
+  store.shell = await ipc.disableShell();
+  flash("已恢复 Windows 资源管理器");
+}
+
+export async function repairShellIntegration() {
+  store.shell = await ipc.repairShell();
+  flash("已修复入口路径");
 }
 
 export async function reloadActive(selectName?: string) {
@@ -484,8 +551,22 @@ export function breadcrumbs(): { label: string; path: string }[] {
   if (!column) return [];
 
   const normalized = column.path.replace(/\//g, "\\");
-  const drive = normalized.match(/^([A-Za-z]:)/);
   const crumbs: { label: string; path: string }[] = [];
+
+  if (normalized.startsWith("\\\\")) {
+    const parts = normalized.slice(2).split("\\").filter(Boolean);
+    if (parts.length < 2) return [];
+    const root = `\\\\${parts[0]}\\${parts[1]}`;
+    crumbs.push({ label: root, path: root });
+    let prefix = root;
+    for (const segment of parts.slice(2)) {
+      prefix = `${prefix}\\${segment}`;
+      crumbs.push({ label: segment, path: prefix });
+    }
+    return crumbs;
+  }
+
+  const drive = normalized.match(/^([A-Za-z]:)/);
 
   if (drive) {
     crumbs.push({ label: drive[1], path: `${drive[1]}\\` });
@@ -530,6 +611,18 @@ export async function saveSettings(next: Settings) {
 export async function init() {
   store.settings = await ipc.getSettings();
   store.drives = await ipc.getDrives();
+  void loadShellStatus();
+
+  const pending = await ipc.takePendingOpen().catch(() => null);
+  if (pending?.path) {
+    try {
+      await openPathAndSelect(pending.path, pending.select);
+      store.ready = true;
+      return;
+    } catch (error) {
+      flash(String(error));
+    }
+  }
 
   const candidates: string[] = [];
   if (store.settings.lastDir) candidates.push(store.settings.lastDir);

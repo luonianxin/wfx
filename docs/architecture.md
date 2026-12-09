@@ -21,8 +21,8 @@ Vue 视图层 ── 响应式 Store ── IPC 封装 ──┬── 命令：
 
 - **前端**只做渲染与交互：Miller 列、路径栏、右键菜单、设置/属性/输入面板都在 `src/components`，共享状态集中在 `src/store.ts`。
 - **IPC 层**（`src/lib/ipc.ts`）是唯一的后端入口，所有命令都有类型化签名，页面里不出现裸字符串。
-- **命令层**按域拆分：`commands/fs.rs`（读目录、驱动器、路径解析）、`commands/fileops.rs`（新建/重命名/复制/属性）、`commands/act.rs`（打开/定位/剪贴板）、`commands/win.rs`（窗口显隐）。
-- **状态层**只有一个 `AppState`：设置 + 64 条目录 LRU 缓存 + 热键错误槽。写操作成功后整体失效缓存。
+- **命令层**按域拆分：`commands/fs.rs`（读目录、驱动器、路径解析）、`commands/fileops.rs`（新建/重命名/复制/属性）、`commands/act.rs`（打开/定位/剪贴板）、`commands/shell.rs`（默认文件浏览器接管与恢复）、`commands/win.rs`（窗口显隐）。
+- **状态层**只有一个 `AppState`：设置 + 64 条目录 LRU 缓存 + 热键错误槽 + 首实例待打开路径。写操作成功后整体失效缓存。
 - **系统边界**清晰：文件操作走 `std::fs`，驱动器枚举和属性对话框走 `Win32`，两者都不经过资源管理器的 Shell 扩展。
 
 ## 从 DBX 借鉴并落地的做法
@@ -56,13 +56,25 @@ DBX 有 `AppState` 这类集中状态。WFX 把设置、目录缓存、热键错
 - `list_dir` 命中缓存直接返回，返回上一层不重新读盘；
 - **写操作（新建/重命名/复制移动）成功后清空缓存**，否则列表会显示旧数据——这是实测踩到的真 bug，不是设计时就想到的。
 
-### 6. 构建环境注入
+### 6. 默认文件浏览器接管（HKCU）
+
+不照搬 Argus 的 IFEO：`explorer.exe` 是桌面外壳进程，劫持它会破坏任务栏与登录，且 Win+E、桌面双击等入口并不统一走 `CreateProcess`。WFX 改为按当前用户写 `HKCU\Software\Classes`：
+
+- `Directory` / `Drive` 的默认动词设为 `open`，命令指向 `wfx.exe --shell-open "%1"`；
+- 覆盖 Win+E 的 CLSID `{52205fd8-5dfb-447d-801a-d0b52f2e83e1}` 的 `opennewwindow\command`；
+- 注册「用 WFX 打开」右键动词（目录、目录背景、驱动器）。
+
+安全模型与 Argus 一致：先把每个值的原始状态写入 `%APPDATA%\wfx\shell-integration.json`（`Prepared → Active → Restoring → Restored`），写入后读回核验，恢复时只处理与本次写入完全一致的值，第三方配置保留。发现已有非 Explorer 的动词或 Win+E 配置时拒绝启用。不写 HKLM、不写 IFEO、不修改注册表权限。命令行提供 `--enable-shell` / `--disable-shell`，设置页提供同样的开关与「修复入口」；便携版路径变化后按需更新命令。
+
+已知边界：打开/另存为对话框、已固定的任务栏入口仍由 Explorer 处理；Win+E 的 CLSID 覆盖属于未公开行为，需按 Windows 版本实测。
+
+### 7. 构建环境注入
 
 MSVC 不是装在 Program Files，而是便携版在 `D:\tools\Leaf-BuildTools`。`scripts/windows-build-env.ps1` 用 `vswhere` 找到安装路径、跑 `VsDevCmd.bat`，把 `LIB/PATH/WindowsSdkDir` 导出成 JSON；`native-env.mjs` 合并进 `process.env` 并追加静态 CRT 参数。
 
 **收益**：不需要 Developer Command Prompt，CI 和本机走同一条路径。
 
-### 7. release profile 与发布物
+### 8. release profile 与发布物
 
 对标 DBX 的体积意识，WFX 的 release profile 是 `opt-level = "s"` + `lto = "thin"` + `codegen-units = 1` + `panic = "abort"` + `strip`，配合 `+crt-static`，最终 exe 约 3.98 MB。
 

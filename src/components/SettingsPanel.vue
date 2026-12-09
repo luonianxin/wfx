@@ -1,7 +1,14 @@
 <script setup lang="ts">
-import { reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import type { Settings } from "@/types";
-import { saveSettings, store } from "@/store";
+import {
+  disableShellIntegration,
+  enableShellIntegration,
+  loadShellStatus,
+  repairShellIntegration,
+  saveSettings,
+  store,
+} from "@/store";
 import Icon from "./Icon.vue";
 
 const defaults: Settings = {
@@ -16,6 +23,51 @@ const defaults: Settings = {
 const draft = reactive<Settings>({ ...defaults, ...(store.settings ?? {}) });
 const saving = ref(false);
 const error = ref("");
+const shellBusy = ref(false);
+const shellError = ref("");
+
+const shell = computed(() => store.shell);
+const shellStateLabel = computed(() => {
+  switch (shell.value?.state) {
+    case "enabled":
+      return "已接管";
+    case "needsRepair":
+      return "需要修复";
+    case "conflict":
+      return "入口冲突";
+    default:
+      return "未启用";
+  }
+});
+
+const shellActionLabel = computed(() => {
+  if (shell.value?.enabled) return "恢复 Windows 资源管理器";
+  if (shell.value?.state === "needsRepair") return "修复入口";
+  return "设为默认";
+});
+
+async function toggleShell() {
+  shellBusy.value = true;
+  shellError.value = "";
+  try {
+    if (shell.value?.enabled) {
+      await disableShellIntegration();
+    } else if (shell.value?.state === "needsRepair") {
+      await repairShellIntegration();
+    } else {
+      await enableShellIntegration();
+    }
+  } catch (cause) {
+    shellError.value = String(cause);
+  } finally {
+    shellBusy.value = false;
+    await loadShellStatus();
+  }
+}
+
+onMounted(() => {
+  void loadShellStatus();
+});
 
 async function submit() {
   error.value = "";
@@ -79,6 +131,28 @@ async function submit() {
           />
           <span class="field-hint">占位符 {path} 会替换为选中路径，不经过 shell</span>
         </label>
+
+        <div class="field">
+          <span class="field-label">默认文件浏览器</span>
+          <div class="field-row shell-row">
+            <span>状态：{{ shellStateLabel }}</span>
+            <button class="sheet-btn" :disabled="shellBusy" @click="toggleShell()">
+              {{ shellBusy ? "处理中…" : shellActionLabel }}
+            </button>
+          </div>
+          <span v-if="shell?.registeredExe" class="field-hint">
+            入口：{{ shell.registeredExe }}
+          </span>
+          <span v-if="shell?.message" class="field-hint">{{ shell.message }}</span>
+          <ul v-if="shell?.conflicts?.length" class="field-hint">
+            <li v-for="item in shell.conflicts" :key="item">{{ item }}</li>
+          </ul>
+          <span class="field-hint">
+            仅影响当前用户：文件夹双击与 Win+E 进入 WFX；打开/另存为对话框仍由 Windows
+            处理。可随时恢复。
+          </span>
+          <p v-if="shellError" class="field-error">{{ shellError }}</p>
+        </div>
 
         <p v-if="error" class="field-error">{{ error }}</p>
       </div>

@@ -541,6 +541,10 @@ body {
   accent-color: var(--accent);
 }
 
+.shell-row {
+  justify-content: space-between;
+}
+
 .field-error {
   margin: 0;
   color: var(--danger);

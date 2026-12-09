@@ -1,4 +1,16 @@
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
+
+use crate::cli::OpenRequest;
+use crate::state::AppState;
+
+#[tauri::command]
+pub fn take_pending_open(state: State<'_, AppState>) -> Option<OpenRequest> {
+    state
+        .pending_open
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take())
+}
 
 #[tauri::command]
 pub fn win_ready(app: AppHandle) {

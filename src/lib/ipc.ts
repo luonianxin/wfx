@@ -1,5 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DirListing, DriveInfo, EntryStat, PathInfo, Settings } from "@/types";
+import type {
+  DirListing,
+  DriveInfo,
+  EntryStat,
+  OpenRequest,
+  OpenTarget,
+  PathInfo,
+  Settings,
+  ShellStatus,
+} from "@/types";
 
 export const listDir = (
   path: string,
@@ -12,6 +21,8 @@ export const getDrives = () => invoke<DriveInfo[]>("drives");
 
 export const resolvePath = (input: string, base?: string) =>
   invoke<string>("resolve_path", { input, base: base ?? null });
+
+export const openTarget = (input: string) => invoke<OpenTarget>("open_target", { input });
 
 export const statEntry = (path: string) => invoke<EntryStat>("stat_entry", { path });
 
@@ -44,6 +55,16 @@ export const getSettings = () => invoke<Settings>("get_settings");
 export const setSettings = (settings: Settings) => invoke<void>("set_settings", { settings });
 
 export const hotkeyStatus = () => invoke<string | null>("hotkey_status");
+
+export const shellStatus = () => invoke<ShellStatus>("shell_status");
+
+export const enableShell = () => invoke<ShellStatus>("enable_shell_integration");
+
+export const disableShell = () => invoke<ShellStatus>("disable_shell_integration");
+
+export const repairShell = () => invoke<ShellStatus>("repair_shell_integration");
+
+export const takePendingOpen = () => invoke<OpenRequest | null>("take_pending_open");
 
 export const winReady = () => invoke<void>("win_ready");
 

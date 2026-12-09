@@ -1,3 +1,4 @@
+mod cli;
 mod commands;
 mod settings;
 mod state;
@@ -11,12 +12,35 @@ use tauri::{
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
+use cli::{LaunchRequest, OpenRequest};
 use state::AppState;
 
 pub fn run() {
+    let initial = LaunchRequest::from_env();
+    if initial.restore_shell || initial.enable_shell {
+        let result = if initial.enable_shell {
+            commands::shell::enable_shell_cli()
+        } else {
+            commands::shell::restore_shell_cli()
+        };
+        let code = match result {
+            Ok(()) => 0,
+            Err(error) => {
+                eprintln!("{error}");
+                1
+            }
+        };
+        std::process::exit(code);
+    }
+
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            show_main(app);
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            let request = LaunchRequest::from_args(argv.into_iter().skip(1));
+            if request.restore_shell {
+                let _ = commands::shell::restore_shell_cli();
+                return;
+            }
+            forward_open(app, request.open);
         }))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
@@ -30,9 +54,17 @@ pub fn run() {
                 .build(),
         )
         .manage(AppState::new())
-        .setup(|app| {
+        .setup(move |app| {
             build_tray(app.handle())?;
             register_from_settings(app.handle());
+            commands::shell::reconcile();
+            if initial.open.path.is_some() || initial.open.select.is_some() || initial.open.shell_open
+            {
+                switch_to_normal_window(app.handle());
+                if let Ok(mut slot) = app.state::<AppState>().pending_open.lock() {
+                    *slot = Some(initial.open.clone());
+                }
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -51,6 +83,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::fs::list_dir,
             commands::fs::drives,
+            commands::fs::open_target,
             commands::fs::resolve_path,
             commands::fs::stat_entry,
             commands::act::open_entry,
@@ -66,10 +99,15 @@ pub fn run() {
             commands::settings::get_settings,
             commands::settings::set_settings,
             commands::settings::hotkey_status,
+            commands::shell::shell_status,
+            commands::shell::enable_shell_integration,
+            commands::shell::disable_shell_integration,
+            commands::shell::repair_shell_integration,
             commands::win::win_ready,
             commands::win::win_hide,
             commands::win::win_toggle,
             commands::win::win_is_visible,
+            commands::win::take_pending_open,
         ])
         .run(tauri::generate_context!())
         .expect("error while running WFX");
@@ -84,6 +122,21 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
+fn switch_to_normal_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_skip_taskbar(false);
+        let _ = window.set_always_on_top(false);
+    }
+}
+
+fn forward_open(app: &AppHandle, request: OpenRequest) {
+    if request.path.is_some() || request.select.is_some() || request.shell_open {
+        switch_to_normal_window(app);
+        let _ = app.emit("wfx:open-path", &request);
+    }
+    show_main(app);
+}
+
 pub fn hide_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.hide();
@@ -95,8 +148,16 @@ pub fn toggle_main(app: &AppHandle) {
         if window.is_visible().unwrap_or(false) {
             let _ = window.hide();
         } else {
+            switch_to_popup_window(app);
             show_main(app);
         }
+    }
+}
+
+fn switch_to_popup_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_skip_taskbar(true);
+        let _ = window.set_always_on_top(true);
     }
 }
 

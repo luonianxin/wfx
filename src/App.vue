@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { OpenRequest } from "@/types";
 import TitleBar from "@/components/TitleBar.vue";
 import PathBar from "@/components/PathBar.vue";
 import ColumnView from "@/components/ColumnView.vue";
@@ -27,8 +28,10 @@ import {
   init,
   move,
   moveToEdge,
+  openFromShell,
   paste,
   refresh,
+  refreshVisible,
   requestDelete,
   revealCurrent,
   setFilter,
@@ -39,6 +42,7 @@ import {
 } from "@/store";
 
 const unlisteners: UnlistenFn[] = [];
+let lastShownRefresh = 0;
 
 function isTypingTarget(target: EventTarget | null): boolean {
   const element = target as HTMLElement | null;
@@ -219,6 +223,14 @@ onMounted(async () => {
       const column = activeColumn();
       if (column?.filter) void setFilter("");
       window.focus();
+      const now = Date.now();
+      if (now - lastShownRefresh > 1500) {
+        lastShownRefresh = now;
+        void refreshVisible();
+      }
+    }),
+    await listen<OpenRequest>("wfx:open-path", (event) => {
+      void openFromShell(event.payload);
     }),
     await listen("wfx:refresh", () => {
       void refresh();

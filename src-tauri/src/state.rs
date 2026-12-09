@@ -1,6 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 
+use crate::cli::OpenRequest;
 use crate::commands::fs::DirListing;
 use crate::settings::Settings;
 
@@ -10,6 +11,7 @@ pub struct AppState {
     pub settings: Mutex<Settings>,
     pub cache: Mutex<DirCache>,
     pub hotkey_error: Mutex<Option<String>>,
+    pub pending_open: Mutex<Option<OpenRequest>>,
 }
 
 impl AppState {
@@ -18,6 +20,7 @@ impl AppState {
             settings: Mutex::new(Settings::load()),
             cache: Mutex::new(DirCache::default()),
             hotkey_error: Mutex::new(None),
+            pending_open: Mutex::new(None),
         }
     }
 }

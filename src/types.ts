@@ -23,6 +23,27 @@ export interface DriveInfo {
   kind: string;
 }
 
+export type ShellState = "disabled" | "enabled" | "needsRepair" | "conflict";
+
+export interface ShellStatus {
+  state: ShellState;
+  enabled: boolean;
+  registeredExe: string | null;
+  conflicts: string[];
+  message: string | null;
+}
+
+export interface OpenRequest {
+  path: string | null;
+  select: string | null;
+  shellOpen: boolean;
+}
+
+export interface OpenTarget {
+  path: string;
+  select: string | null;
+}
+
 export interface Settings {
   hotkey: string;
   showHidden: boolean;

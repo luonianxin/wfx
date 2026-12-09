@@ -203,6 +203,35 @@ fn natural_cmp(left: &str, right: &str) -> Ordering {
     }
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenTarget {
+    pub path: String,
+    pub select: Option<String>,
+}
+
+#[tauri::command]
+pub fn open_target(input: String) -> Result<OpenTarget, String> {
+    let expanded = expand_env(&input);
+    let path = PathBuf::from(expanded);
+    if path.is_dir() {
+        return Ok(OpenTarget {
+            path: normalize_display(&path),
+            select: None,
+        });
+    }
+    if path.is_file() {
+        let parent = path
+            .parent()
+            .ok_or_else(|| format!("无法定位文件所在目录：{}", path.display()))?;
+        return Ok(OpenTarget {
+            path: normalize_display(parent),
+            select: Some(normalize_display(&path)),
+        });
+    }
+    Err(format!("路径不存在：{}", input))
+}
+
 #[tauri::command]
 pub fn resolve_path(input: String, base: Option<String>) -> Result<String, String> {
     let expanded = expand_env(&input);
