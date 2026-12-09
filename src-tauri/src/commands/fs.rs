@@ -57,12 +57,15 @@ pub async fn list_dir(
     path: String,
     include_hidden: bool,
     include_files: bool,
+    force: bool,
 ) -> Result<DirListing, String> {
     let key = cache_key(&path, include_hidden, include_files);
 
-    if let Ok(mut cache) = state.cache.lock() {
-        if let Some(hit) = cache.get(key) {
-            return Ok(hit);
+    if !force {
+        if let Ok(mut cache) = state.cache.lock() {
+            if let Some(hit) = cache.get(key) {
+                return Ok(hit);
+            }
         }
     }
 

@@ -1,8 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { DirListing, DriveInfo, EntryStat, PathInfo, Settings } from "@/types";
 
-export const listDir = (path: string, includeHidden: boolean, includeFiles: boolean) =>
-  invoke<DirListing>("list_dir", { path, includeHidden, includeFiles });
+export const listDir = (
+  path: string,
+  includeHidden: boolean,
+  includeFiles: boolean,
+  force = false,
+) => invoke<DirListing>("list_dir", { path, includeHidden, includeFiles, force });
 
 export const getDrives = () => invoke<DriveInfo[]>("drives");
 

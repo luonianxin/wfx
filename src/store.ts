@@ -91,7 +91,7 @@ function parentOf(path: string): string | null {
   return /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
 }
 
-async function load(column: ColumnState) {
+async function load(column: ColumnState, force = false) {
   const id = ++requestSequence;
   column.loadId = id;
   column.loading = true;
@@ -101,7 +101,12 @@ async function load(column: ColumnState) {
   const previousName = filteredEntries(column)[column.selected]?.name ?? null;
 
   try {
-    const listing = await ipc.listDir(column.path, settings.showHidden, settings.includeFiles);
+    const listing = await ipc.listDir(
+      column.path,
+      settings.showHidden,
+      settings.includeFiles,
+      force,
+    );
     if (column.loadId !== id) return;
     column.entries = listing.entries;
     column.truncated = listing.truncated;
@@ -238,9 +243,9 @@ export async function ascend() {
 }
 
 export async function refresh() {
-  const column = activeColumn();
-  if (!column) return;
-  await load(column);
+  if (!store.columns.length) return;
+  const columns = [...store.columns];
+  await Promise.all(columns.map((column) => load(column, true)));
   await syncPreview(store.active);
   flash("已刷新");
 }
