@@ -101,10 +101,10 @@ function run(id?: string) {
       beginRename();
       break;
     case "copy":
-      copySelection(false);
+      void copySelection(false);
       break;
     case "cut":
-      copySelection(true);
+      void copySelection(true);
       break;
     case "paste":
       void paste();

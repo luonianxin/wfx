@@ -130,13 +130,13 @@ function onKeyDown(event: KeyboardEvent) {
     if (event.shiftKey) {
       void copyCurrent();
     } else {
-      copySelection(false);
+      void copySelection(false);
     }
     return;
   }
   if (ctrl && event.key.toLowerCase() === "x") {
     event.preventDefault();
-    copySelection(true);
+    void copySelection(true);
     return;
   }
   if (ctrl && event.key.toLowerCase() === "v") {

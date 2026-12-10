@@ -44,6 +44,11 @@ export interface OpenTarget {
   select: string | null;
 }
 
+export interface ClipboardFiles {
+  paths: string[];
+  cut: boolean;
+}
+
 export interface Settings {
   hotkey: string;
   showHidden: boolean;

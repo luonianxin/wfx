@@ -393,20 +393,37 @@ export async function submitPrompt(value: string) {
   flash(prompt.mode === "folder" ? "已新建文件夹" : "已新建文件");
 }
 
-export function copySelection(cut: boolean) {
+export async function copySelection(cut: boolean) {
   const entry = currentEntry();
   if (!entry) return;
   store.clipboard = { paths: [entry.path], cut };
-  flash(cut ? `已剪切：${entry.name}` : `已复制：${entry.name}`);
+  try {
+    await ipc.setFileClipboard([entry.path], cut);
+    flash(cut ? `已剪切：${entry.name}` : `已复制：${entry.name}`);
+  } catch (error) {
+    flash(`已复制到应用内，但系统剪贴板写入失败：${error}`);
+  }
 }
 
 export async function paste(dest?: string) {
-  const clip = store.clipboard;
   const target = dest ?? activeColumn()?.path;
-  if (!clip || !target) return;
+  if (!target) return;
+
+  let clip = store.clipboard;
+  try {
+    const system = await ipc.getFileClipboard();
+    if (system && system.paths.length) clip = system;
+  } catch {
+    // A locked clipboard should not block the in-app fallback.
+  }
+  if (!clip || !clip.paths.length) return;
+
   try {
     await ipc.transferEntries(clip.paths, target, clip.cut);
-    if (clip.cut) store.clipboard = null;
+    if (clip.cut) {
+      store.clipboard = null;
+      await ipc.clearFileClipboard().catch(() => undefined);
+    }
     await reloadActive();
     flash(clip.cut ? "已移动" : "已粘贴");
   } catch (error) {

@@ -21,7 +21,7 @@ Vue 视图层 ── 响应式 Store ── IPC 封装 ──┬── 命令：
 
 - **前端**只做渲染与交互：Miller 列、路径栏、右键菜单、设置/属性/输入面板都在 `src/components`，共享状态集中在 `src/store.ts`。
 - **IPC 层**（`src/lib/ipc.ts`）是唯一的后端入口，所有命令都有类型化签名，页面里不出现裸字符串。
-- **命令层**按域拆分：`commands/fs.rs`（读目录、驱动器、路径解析）、`commands/fileops.rs`（新建/重命名/复制/属性）、`commands/act.rs`（打开/定位/剪贴板）、`commands/shell.rs`（默认文件浏览器接管与恢复）、`commands/win.rs`（窗口显隐）。
+- **命令层**按域拆分：`commands/fs.rs`（读目录、驱动器、路径解析）、`commands/fileops.rs`（新建/重命名/复制/属性）、`commands/act.rs`（打开/定位/文本剪贴板）、`commands/clipboard.rs`（Windows 文件剪贴板）、`commands/shell.rs`（默认文件浏览器接管与恢复）、`commands/win.rs`（窗口显隐）。
 - **状态层**只有一个 `AppState`：设置 + 64 条目录 LRU 缓存 + 热键错误槽 + 首实例待打开路径。写操作成功后整体失效缓存。
 - **系统边界**清晰：文件操作走 `std::fs`，驱动器枚举和属性对话框走 `Win32`，两者都不经过资源管理器的 Shell 扩展。
 

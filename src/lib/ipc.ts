@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  ClipboardFiles,
   DirListing,
   DriveInfo,
   EntryStat,
@@ -70,6 +71,13 @@ export const disableShell = () => invoke<ShellStatus>("disable_shell_integration
 export const repairShell = () => invoke<ShellStatus>("repair_shell_integration");
 
 export const takePendingOpen = () => invoke<OpenRequest | null>("take_pending_open");
+
+export const setFileClipboard = (paths: string[], cut: boolean) =>
+  invoke<void>("set_file_clipboard", { paths, cut });
+
+export const getFileClipboard = () => invoke<ClipboardFiles | null>("get_file_clipboard");
+
+export const clearFileClipboard = () => invoke<void>("clear_file_clipboard");
 
 export const winReady = () => invoke<void>("win_ready");
 

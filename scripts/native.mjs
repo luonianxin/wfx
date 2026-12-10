@@ -7,6 +7,8 @@ import { cargoProcess, tauriProcess, waitForChild } from "./native-env.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = join(root, "src-tauri/Cargo.toml");
 const mode = process.argv[2] ?? "dev";
+const testArgs = process.argv.slice(3);
+if (testArgs[0] === "--") testArgs.shift();
 
 const target = "x86_64-pc-windows-msvc";
 
@@ -18,7 +20,15 @@ if (mode === "check") {
 } else if (mode === "build") {
   child = tauriProcess(["build", "--target", target, "--no-bundle", "--features", "custom-protocol"]);
 } else if (mode === "test") {
-  child = cargoProcess(["test", "--target", target, "--manifest-path", manifest, "--lib"]);
+  child = cargoProcess([
+    "test",
+    "--target",
+    target,
+    "--manifest-path",
+    manifest,
+    "--lib",
+    ...(testArgs.length ? ["--", ...testArgs] : []),
+  ]);
 } else {
   throw new Error("usage: node scripts/native.mjs [check|dev|build|test]");
 }
