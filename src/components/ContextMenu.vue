@@ -40,6 +40,7 @@ const items = computed<MenuItem[]>(() => {
       { separator: true },
       { id: "terminal", label: "在此处打开命令提示符", hint: "Ctrl+Shift+T" },
       { id: "powershell", label: "在此处打开 PowerShell" },
+      { id: "git-bash", label: "在此处打开 Git Bash" },
     ];
   }
 
@@ -63,6 +64,7 @@ const items = computed<MenuItem[]>(() => {
       hint: "Ctrl+Shift+T",
     },
     { id: "powershell", label: "在此处打开 PowerShell" },
+    { id: "git-bash", label: "在此处打开 Git Bash" },
     { separator: true },
     { id: "delete", label: "删除", hint: "Del" },
   ];
@@ -117,6 +119,9 @@ function run(id?: string) {
       break;
     case "powershell":
       void openTerminalHere("powershell", menu?.path ?? undefined);
+      break;
+    case "git-bash":
+      void openTerminalHere("git-bash", menu?.path ?? undefined);
       break;
     case "properties":
       void showProperties();

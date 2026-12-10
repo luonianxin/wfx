@@ -38,7 +38,7 @@ export const runWorkspaceCommand = (path: string) =>
 
 export const openTerminal = (
   path: string,
-  kind: "cmd" | "powershell" | "wt" = "cmd",
+  kind: "cmd" | "powershell" | "git-bash" | "wt" = "cmd",
 ) => invoke<void>("open_terminal", { path, kind });
 
 export const createEntry = (parent: string, name: string, isDir: boolean) =>

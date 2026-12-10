@@ -97,11 +97,11 @@ pub fn open_terminal(path: String, kind: Option<String>) -> Result<(), String> {
 
     let kind = kind.unwrap_or_else(|| "cmd".to_string());
     let (program, args) = terminal_invocation(&kind, &dir)?;
-    match spawn_console(&program, &args) {
+    match spawn_console(&program, &args, &dir) {
         Ok(()) => Ok(()),
         Err(error) if kind == "wt" => {
             let (program, args) = terminal_invocation("cmd", &dir)?;
-            spawn_console(&program, &args)
+            spawn_console(&program, &args, &dir)
                 .map_err(|fallback| format!("{error}；回退到 cmd 也失败：{fallback}"))
         }
         Err(error) => Err(error),
@@ -109,28 +109,41 @@ pub fn open_terminal(path: String, kind: Option<String>) -> Result<(), String> {
 }
 
 fn terminal_invocation(kind: &str, dir: &Path) -> Result<(String, Vec<String>), String> {
-    let path = dir.to_string_lossy().to_string();
     match kind {
-        "powershell" => Ok((
-            "powershell.exe".to_string(),
-            vec![
-                "-NoExit".to_string(),
-                "-Command".to_string(),
-                format!("Set-Location -LiteralPath '{}'", path.replace('\'', "''")),
-            ],
+        "powershell" => Ok(("powershell.exe".to_string(), vec!["-NoExit".to_string()])),
+        "git-bash" => Ok((find_git_bash()?, Vec::new())),
+        "wt" => Ok((
+            "wt.exe".to_string(),
+            vec!["-d".to_string(), dir.to_string_lossy().to_string()],
         )),
-        "wt" => Ok(("wt.exe".to_string(), vec!["-d".to_string(), path])),
-        "cmd" => Ok((
-            "cmd.exe".to_string(),
-            vec!["/s".to_string(), "/k".to_string(), format!("pushd \"{path}\"")],
-        )),
+        "cmd" => Ok(("cmd.exe".to_string(), vec!["/s".to_string(), "/k".to_string()])),
         other => Err(format!("不支持的终端类型：{other}")),
     }
 }
 
-fn spawn_console(program: &str, args: &[String]) -> Result<(), String> {
+fn find_git_bash() -> Result<String, String> {
+    let candidates = [
+        Path::new(r"C:\Program Files\Git\git-bash.exe"),
+        Path::new(r"C:\Program Files (x86)\Git\git-bash.exe"),
+    ];
+    candidates
+        .iter()
+        .find(|path| path.is_file())
+        .map(|path| path.to_string_lossy().to_string())
+        .or_else(|| {
+            std::env::var_os("PATH").and_then(|path| {
+                std::env::split_paths(&path)
+                    .map(|dir| dir.join("git-bash.exe"))
+                    .find(|path| path.is_file())
+                    .map(|path| path.to_string_lossy().to_string())
+            })
+        })
+        .ok_or_else(|| "未找到 Git Bash，请先安装 Git for Windows".to_string())
+}
+
+fn spawn_console(program: &str, args: &[String], dir: &Path) -> Result<(), String> {
     let mut command = Command::new(program);
-    command.args(args);
+    command.args(args).current_dir(dir);
 
     #[cfg(windows)]
     {
@@ -201,18 +214,14 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn terminal_commands_quote_the_target_directory() {
+    fn terminal_commands_use_the_process_working_directory() {
         let (program, args) = terminal_invocation("cmd", Path::new(r"C:\中文 目录")).unwrap();
         assert_eq!(program, "cmd.exe");
-        assert_eq!(args, ["/s", "/k", r#"pushd "C:\中文 目录""#]);
+        assert_eq!(args, ["/s", "/k"]);
 
-        let (program, args) =
-            terminal_invocation("powershell", Path::new(r"C:\O'Brien")).unwrap();
+        let (program, args) = terminal_invocation("powershell", Path::new(r"C:\O'Brien")).unwrap();
         assert_eq!(program, "powershell.exe");
-        assert_eq!(
-            args.last().unwrap(),
-            r"Set-Location -LiteralPath 'C:\O''Brien'"
-        );
+        assert_eq!(args, ["-NoExit"]);
 
         let (program, args) = terminal_invocation("wt", Path::new(r"C:\a b")).unwrap();
         assert_eq!(program, "wt.exe");

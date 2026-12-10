@@ -560,7 +560,7 @@ export async function runWorkspace() {
 }
 
 export async function openTerminalHere(
-  kind: "cmd" | "powershell" = "cmd",
+  kind: "cmd" | "powershell" | "git-bash" = "cmd",
   targetPath?: string,
 ) {
   const entry = currentEntry();
@@ -568,7 +568,13 @@ export async function openTerminalHere(
   if (!path) return;
   try {
     await ipc.openTerminal(path, kind);
-    flash(kind === "cmd" ? "已打开命令提示符" : "已打开 PowerShell");
+    flash(
+      kind === "cmd"
+        ? "已打开命令提示符"
+        : kind === "git-bash"
+          ? "已打开 Git Bash"
+          : "已打开 PowerShell",
+    );
   } catch (error) {
     flash(String(error));
   }
