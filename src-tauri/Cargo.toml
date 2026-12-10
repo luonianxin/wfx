@@ -1,6 +1,6 @@
 [package]
 name = "wfx"
-version = "0.3.4"
+version = "0.3.5"
 description = "Fast, lightweight Windows file browser and folder picker"
 edition = "2021"
 rust-version = "1.88.0"
