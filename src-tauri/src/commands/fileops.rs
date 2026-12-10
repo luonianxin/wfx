@@ -114,7 +114,8 @@ fn rename_blocking(path: &str, new_name: &str) -> Result<String, String> {
         return Err(format!("已存在同名项：{name}"));
     }
 
-    fs::rename(&source, &target).map_err(|error| error.to_string())?;
+    fs::rename(&source, &target)
+        .map_err(|error| format!("无法重命名 {}：{error}", source.display()))?;
     Ok(target.to_string_lossy().to_string())
 }
 

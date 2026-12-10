@@ -542,6 +542,21 @@ export async function runWorkspace() {
   }
 }
 
+export async function openTerminalHere(
+  kind: "cmd" | "powershell" = "cmd",
+  targetPath?: string,
+) {
+  const entry = currentEntry();
+  const path = targetPath ?? (entry?.isDir ? entry.path : activeColumn()?.path);
+  if (!path) return;
+  try {
+    await ipc.openTerminal(path, kind);
+    flash(kind === "cmd" ? "已打开命令提示符" : "已打开 PowerShell");
+  } catch (error) {
+    flash(String(error));
+  }
+}
+
 export async function gotoCrumb(path: string) {
   await openPath(path);
 }

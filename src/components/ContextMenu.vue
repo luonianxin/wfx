@@ -6,6 +6,7 @@ import {
   closeContextMenu,
   copyCurrent,
   copySelection,
+  openTerminalHere,
   paste,
   requestDelete,
   revealCurrent,
@@ -36,6 +37,9 @@ const items = computed<MenuItem[]>(() => {
       { id: "new-file", label: "新建文件" },
       { separator: true },
       { id: "paste", label: "粘贴", hint: "Ctrl+V", disabled: !hasClipboard },
+      { separator: true },
+      { id: "terminal", label: "在此处打开命令提示符", hint: "Ctrl+Shift+T" },
+      { id: "powershell", label: "在此处打开 PowerShell" },
     ];
   }
 
@@ -52,6 +56,13 @@ const items = computed<MenuItem[]>(() => {
     { id: "properties", label: "属性", hint: "Alt+Enter" },
     { id: "reveal", label: "在资源管理器中显示" },
     { id: "copy-path", label: "复制路径", hint: "Ctrl+Shift+C" },
+    { separator: true },
+    {
+      id: "terminal",
+      label: menu.isDir ? "在此文件夹打开命令提示符" : "在所在文件夹打开命令提示符",
+      hint: "Ctrl+Shift+T",
+    },
+    { id: "powershell", label: "在此处打开 PowerShell" },
     { separator: true },
     { id: "delete", label: "删除", hint: "Del" },
   ];
@@ -100,6 +111,12 @@ function run(id?: string) {
       break;
     case "paste-into":
       if (menu?.path) void paste(menu.path);
+      break;
+    case "terminal":
+      void openTerminalHere("cmd", menu?.path ?? undefined);
+      break;
+    case "powershell":
+      void openTerminalHere("powershell", menu?.path ?? undefined);
       break;
     case "properties":
       void showProperties();

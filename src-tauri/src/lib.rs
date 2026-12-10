@@ -33,6 +33,10 @@ pub fn run() {
         std::process::exit(code);
     }
 
+    // ShellExecute inherits the caller's working directory. Never keep a
+    // user folder as our CWD: doing so can block renaming or deleting it.
+    let _ = std::env::set_current_dir(std::env::temp_dir());
+
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             let request = LaunchRequest::from_args(argv.into_iter().skip(1));
@@ -90,6 +94,7 @@ pub fn run() {
             commands::act::reveal,
             commands::act::copy_path,
             commands::act::run_workspace_command,
+            commands::act::open_terminal,
             commands::fileops::create_entry,
             commands::fileops::rename_entry,
             commands::fileops::transfer_entries,

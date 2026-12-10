@@ -163,10 +163,43 @@ pub fn enable_shell_cli() -> Result<(), String> {
 }
 
 pub fn reconcile() {
-    if let Ok(Some(mut journal)) = load_journal() {
-        if matches!(journal.phase, Phase::Prepared | Phase::Restoring) {
+    let Ok(Some(mut journal)) = load_journal() else {
+        return;
+    };
+
+    match journal.phase {
+        Phase::Prepared | Phase::Restoring => {
             let _ = restore_journal(&mut journal);
         }
+        Phase::Active => {
+            let Ok(exe) = current_exe().map(|path| exe_text(&path)) else {
+                return;
+            };
+            if journal.exe.eq_ignore_ascii_case(&exe) {
+                return;
+            }
+            let expected = if journal.after.is_empty() {
+                snapshot_after(&desired_entries(&journal.exe))
+            } else {
+                journal.after.clone()
+            };
+            let safe = expected.iter().all(|entry| {
+                let Some(value) = entry.value() else {
+                    return true;
+                };
+                match read_value(HKEY_CURRENT_USER, &entry.key, entry.name.as_deref()) {
+                    Ok(Some(current)) => {
+                        current == value || is_wfx_value(&current, &journal.exe)
+                    }
+                    Ok(None) => true,
+                    Err(_) => false,
+                }
+            });
+            if safe {
+                let _ = rewrite_for_exe(&mut journal, &exe);
+            }
+        }
+        Phase::Restored => {}
     }
 }
 
@@ -293,11 +326,14 @@ fn status_internal() -> Result<ShellStatus, String> {
     }
 
     let same_exe = journal.exe.eq_ignore_ascii_case(&exe);
+    let exe_missing = !Path::new(&journal.exe).is_file();
     let state = if !conflicts.is_empty() {
         ShellState::Conflict
-    } else if matches!(journal.phase, Phase::Prepared | Phase::Restoring) {
-        ShellState::NeedsRepair
-    } else if !missing.is_empty() || !same_exe {
+    } else if exe_missing
+        || matches!(journal.phase, Phase::Prepared | Phase::Restoring)
+        || !missing.is_empty()
+        || !same_exe
+    {
         ShellState::NeedsRepair
     } else {
         ShellState::Enabled
@@ -305,6 +341,9 @@ fn status_internal() -> Result<ShellStatus, String> {
 
     let message = match state {
         ShellState::Conflict => Some("部分入口已被其他程序占用".to_string()),
+        ShellState::NeedsRepair if exe_missing => {
+            Some("注册的 WFX 程序路径不存在（可能移动了程序），请点击修复入口".to_string())
+        }
         ShellState::NeedsRepair if !same_exe => {
             Some("WFX 程序位置已变化，需要修复入口".to_string())
         }

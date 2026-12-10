@@ -129,7 +129,10 @@ async function submit() {
             spellcheck="false"
             placeholder='code "{path}"'
           />
-          <span class="field-hint">占位符 {path} 会替换为选中路径，不经过 shell</span>
+          <span class="field-hint">
+            必须以可执行文件开头，{path} 会替换为选中路径；要打开 cmd 请用「终端」按钮或
+            cmd.exe /s /k pushd "{path}"
+          </span>
         </label>
 
         <div class="field">

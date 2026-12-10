@@ -29,6 +29,7 @@ import {
   move,
   moveToEdge,
   openFromShell,
+  openTerminalHere,
   paste,
   refresh,
   refreshVisible,
@@ -107,6 +108,11 @@ function onKeyDown(event: KeyboardEvent) {
   if (ctrl && event.shiftKey && event.key.toLowerCase() === "n") {
     event.preventDefault();
     beginCreate("folder");
+    return;
+  }
+  if (ctrl && event.shiftKey && event.key.toLowerCase() === "t") {
+    event.preventDefault();
+    void openTerminalHere("cmd");
     return;
   }
   if (ctrl && event.key.toLowerCase() === "l") {

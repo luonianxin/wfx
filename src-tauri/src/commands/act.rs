@@ -70,7 +70,79 @@ pub fn run_workspace_command(
         return Err("命令为空".to_string());
     };
 
-    spawn_detached(program, rest)
+    if Path::new(program).is_dir() {
+        return Err(format!(
+            "「{program}」是文件夹，不是可执行文件。要在此处打开 cmd，请使用右键菜单的「打开命令提示符」，或把工作区命令写成 cmd.exe /s /k pushd \"{{path}}\""
+        ));
+    }
+
+    spawn_detached(program, rest).map_err(|error| {
+        format!(
+            "无法启动「{program}」：{error}。工作区命令必须以可执行文件开头，例如 cmd.exe /s /k pushd \"{{path}}\" 或 code \"{{path}}\""
+        )
+    })
+}
+
+#[tauri::command]
+pub fn open_terminal(path: String, kind: Option<String>) -> Result<(), String> {
+    let target = Path::new(&path);
+    let dir = if target.is_dir() {
+        target.to_path_buf()
+    } else {
+        target
+            .parent()
+            .map(Path::to_path_buf)
+            .ok_or_else(|| format!("无法定位终端目录：{path}"))?
+    };
+
+    let kind = kind.unwrap_or_else(|| "cmd".to_string());
+    let (program, args) = terminal_invocation(&kind, &dir)?;
+    match spawn_console(&program, &args) {
+        Ok(()) => Ok(()),
+        Err(error) if kind == "wt" => {
+            let (program, args) = terminal_invocation("cmd", &dir)?;
+            spawn_console(&program, &args)
+                .map_err(|fallback| format!("{error}；回退到 cmd 也失败：{fallback}"))
+        }
+        Err(error) => Err(error),
+    }
+}
+
+fn terminal_invocation(kind: &str, dir: &Path) -> Result<(String, Vec<String>), String> {
+    let path = dir.to_string_lossy().to_string();
+    match kind {
+        "powershell" => Ok((
+            "powershell.exe".to_string(),
+            vec![
+                "-NoExit".to_string(),
+                "-Command".to_string(),
+                format!("Set-Location -LiteralPath '{}'", path.replace('\'', "''")),
+            ],
+        )),
+        "wt" => Ok(("wt.exe".to_string(), vec!["-d".to_string(), path])),
+        "cmd" => Ok((
+            "cmd.exe".to_string(),
+            vec!["/s".to_string(), "/k".to_string(), format!("pushd \"{path}\"")],
+        )),
+        other => Err(format!("不支持的终端类型：{other}")),
+    }
+}
+
+fn spawn_console(program: &str, args: &[String]) -> Result<(), String> {
+    let mut command = Command::new(program);
+    command.args(args);
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+        command.creation_flags(CREATE_NEW_CONSOLE);
+    }
+
+    command
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("无法启动「{program}」：{error}"))
 }
 
 fn open_in_explorer(path: &str) -> Result<(), String> {
@@ -121,4 +193,31 @@ fn split_args(input: &str) -> Vec<String> {
         args.push(current);
     }
     args
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn terminal_commands_quote_the_target_directory() {
+        let (program, args) = terminal_invocation("cmd", Path::new(r"C:\中文 目录")).unwrap();
+        assert_eq!(program, "cmd.exe");
+        assert_eq!(args, ["/s", "/k", r#"pushd "C:\中文 目录""#]);
+
+        let (program, args) =
+            terminal_invocation("powershell", Path::new(r"C:\O'Brien")).unwrap();
+        assert_eq!(program, "powershell.exe");
+        assert_eq!(
+            args.last().unwrap(),
+            r"Set-Location -LiteralPath 'C:\O''Brien'"
+        );
+
+        let (program, args) = terminal_invocation("wt", Path::new(r"C:\a b")).unwrap();
+        assert_eq!(program, "wt.exe");
+        assert_eq!(args, ["-d", r"C:\a b"]);
+
+        assert!(terminal_invocation("unknown", Path::new(r"C:\")).is_err());
+    }
 }

@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { EntryStat } from "@/types";
-import { copyCurrent, currentEntry, requestDelete, revealCurrent, runWorkspace, store } from "@/store";
+import {
+  copyCurrent,
+  currentEntry,
+  openTerminalHere,
+  requestDelete,
+  revealCurrent,
+  runWorkspace,
+  store,
+} from "@/store";
 import { statEntry } from "@/lib/ipc";
 import { formatDetail } from "@/lib/format";
 import Icon from "./Icon.vue";
@@ -52,6 +60,13 @@ const detail = computed(() =>
         @click="revealCurrent()"
       >
         <Icon name="external" :size="13" /><span>定位</span>
+      </button>
+      <button
+        class="action-btn"
+        title="在此处打开命令提示符 (Ctrl+Shift+T)"
+        @click="openTerminalHere('cmd')"
+      >
+        <Icon name="terminal" :size="13" /><span>终端</span>
       </button>
       <button
         v-if="store.settings?.workspaceCommand"

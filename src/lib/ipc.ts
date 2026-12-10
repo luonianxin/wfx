@@ -35,6 +35,11 @@ export const copyPath = (text: string) => invoke<void>("copy_path", { text });
 export const runWorkspaceCommand = (path: string) =>
   invoke<void>("run_workspace_command", { path });
 
+export const openTerminal = (
+  path: string,
+  kind: "cmd" | "powershell" | "wt" = "cmd",
+) => invoke<void>("open_terminal", { path, kind });
+
 export const createEntry = (parent: string, name: string, isDir: boolean) =>
   invoke<string>("create_entry", { parent, name, isDir });
 
